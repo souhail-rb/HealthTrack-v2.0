@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HealthTrack — Recover Smarter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Epilogue:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0A0D12;
+      --bg2: #0F1318;
+      --surface: #141920;
+      --surface2: #1C2330;
+      --border: #252D3A;
+      --border2: #2E3A4A;
+      --text: #F0F4F8;
+      --text2: #8A97A8;
+      --text3: #56677A;
+      --teal: #00E5C3;
+      --teal-dim: rgba(0,229,195,0.12);
+      --teal-glow: rgba(0,229,195,0.25);
+      --gold: #F5C842;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'Epilogue', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: 0.4;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; padding: 0 48px;
+      height: 68px;
+      background: rgba(10,13,18,0.8);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-head); font-size: 20px; font-weight: 800;
+      letter-spacing: -0.5px; text-decoration: none; color: var(--text);
+    }
+    .logo-dot {
+      width: 28px; height: 28px; background: var(--teal);
+      border-radius: 8px; display: grid; place-items: center;
+    }
+    .logo-dot svg { width: 16px; height: 16px; stroke: #0A0D12; fill: none; stroke-width: 2.5; }
+    .nav-spacer { flex: 1; }
+    .nav-links { display: flex; align-items: center; gap: 32px; }
+    .nav-links a {
+      font-size: 14px; font-weight: 400; color: var(--text2);
+      text-decoration: none; transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      margin-left: 24px;
+      padding: 9px 22px;
+      background: var(--teal); color: #0A0D12;
+      border: none; border-radius: 8px;
+      font-family: var(--font-head); font-size: 14px; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+      transition: opacity 0.2s, transform 0.15s;
+      display: inline-block;
+    }
+    .nav-cta:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; padding: 120px 24px 80px;
+      overflow: hidden;
+    }
+
+    /* Radial glow background */
+    .hero::after {
+      content: '';
+      position: absolute; top: 20%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 800px; height: 500px;
+      background: radial-gradient(ellipse, rgba(0,229,195,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Grid lines */
+    .hero-grid {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 60px 60px;
+      opacity: 0.3;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 30%, transparent 100%);
+    }
+
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--teal-dim); border: 1px solid rgba(0,229,195,0.2);
+      padding: 6px 16px; border-radius: 20px;
+      font-size: 12px; font-weight: 500; color: var(--teal);
+      letter-spacing: 1px; text-transform: uppercase;
+      margin-bottom: 28px;
+      position: relative; z-index: 1;
+      animation: fadeUp 0.6s ease both;
+    }
+    .hero-eyebrow span { width: 6px; height: 6px; background: var(--teal); border-radius: 50%; display: block; }
+
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: clamp(52px, 7vw, 96px);
+      font-weight: 800;
+      line-height: 1.0;
+      letter-spacing: -2px;
+      max-width: 900px;
+      position: relative; z-index: 1;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+    .hero-title .line2 {
+      display: block; color: var(--teal);
+      font-style: italic; font-weight: 700;
+    }
+
+    .hero-sub {
+      font-size: 18px; font-weight: 300; line-height: 1.7;
+      color: var(--text2); max-width: 520px;
+      margin: 24px auto 0;
+      position: relative; z-index: 1;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+
+    .hero-actions {
+      display: flex; gap: 14px; justify-content: center;
+      margin-top: 44px;
+      position: relative; z-index: 1;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+    .btn-hero {
+      padding: 14px 32px; border-radius: 10px;
+      font-family: var(--font-head); font-size: 15px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex;
+      align-items: center; gap: 8px; transition: all 0.2s;
+    }
+    .btn-hero-primary {
+      background: var(--teal); color: #0A0D12;
+      border: none; box-shadow: 0 0 32px rgba(0,229,195,0.3);
+    }
+    .btn-hero-primary:hover { transform: translateY(-2px); box-shadow: 0 0 48px rgba(0,229,195,0.5); }
+    .btn-hero-outline {
+      background: transparent; color: var(--text2);
+      border: 1px solid var(--border2);
+    }
+    .btn-hero-outline:hover { color: var(--text); border-color: var(--text3); transform: translateY(-2px); }
+    .btn-hero svg { width: 18px; height: 18px; }
+
+    .hero-stats {
+      display: flex; gap: 48px; justify-content: center;
+      margin-top: 72px;
+      position: relative; z-index: 1;
+      animation: fadeUp 0.6s 0.4s ease both;
+      padding-top: 48px;
+      border-top: 1px solid var(--border);
+    }
+    .hstat-num {
+      font-family: var(--font-head); font-size: 36px; font-weight: 800;
+      color: var(--text); letter-spacing: -1px;
+    }
+    .hstat-num span { color: var(--teal); }
+    .hstat-label { font-size: 13px; color: var(--text3); margin-top: 4px; }
+
+    /* ── FEATURES ── */
+    .section { padding: 100px 48px; max-width: 1200px; margin: 0 auto; position: relative; z-index: 1; }
+    .section-eyebrow {
+      font-size: 11px; font-weight: 600; letter-spacing: 2px;
+      text-transform: uppercase; color: var(--teal); margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: var(--font-head); font-size: clamp(32px, 4vw, 52px);
+      font-weight: 800; letter-spacing: -1.5px; line-height: 1.1;
+      max-width: 600px; margin-bottom: 60px;
+    }
+    .section-title em { font-style: italic; color: var(--text2); font-weight: 700; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .feat-card {
+      background: var(--surface);
+      padding: 36px 32px;
+      transition: background 0.2s;
+      position: relative; overflow: hidden;
+    }
+    .feat-card::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--teal), transparent);
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .feat-card:hover { background: var(--surface2); }
+    .feat-card:hover::before { opacity: 1; }
+    .feat-icon {
+      width: 48px; height: 48px; border-radius: 12px;
+      background: var(--teal-dim); border: 1px solid rgba(0,229,195,0.15);
+      display: grid; place-items: center; margin-bottom: 20px;
+    }
+    .feat-icon svg { width: 22px; height: 22px; stroke: var(--teal); fill: none; stroke-width: 1.8; }
+    .feat-title { font-family: var(--font-head); font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .feat-desc { font-size: 14px; line-height: 1.7; color: var(--text2); }
+
+    /* ── HOW IT WORKS ── */
+    .steps { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; position: relative; }
+    .steps::before {
+      content: ''; position: absolute;
+      top: 28px; left: calc(12.5% + 14px); right: calc(12.5% + 14px);
+      height: 1px; background: linear-gradient(90deg, var(--border), var(--teal), var(--border));
+    }
+    .step { text-align: center; padding: 0 16px; }
+    .step-num {
+      width: 56px; height: 56px; border-radius: 50%;
+      border: 2px solid var(--border2);
+      background: var(--surface);
+      display: grid; place-items: center; margin: 0 auto 20px;
+      font-family: var(--font-head); font-size: 18px; font-weight: 800;
+      color: var(--teal); position: relative; z-index: 1;
+    }
+    .step-title { font-family: var(--font-head); font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .step-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+    /* ── TESTIMONIAL ── */
+    .testimonial-strip {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 60px 48px;
+      position: relative; z-index: 1;
+    }
+    .testimonials-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(3,1fr); gap: 32px; }
+    .tcard { padding: 28px; background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; }
+    .tcard-text { font-size: 15px; font-style: italic; font-weight: 300; line-height: 1.7; color: var(--text2); margin-bottom: 20px; }
+    .tcard-text strong { color: var(--teal); font-style: normal; font-weight: 500; }
+    .tcard-author { display: flex; align-items: center; gap: 12px; }
+    .tcard-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--teal-dim); display: grid; place-items: center; font-family: var(--font-head); font-size: 13px; font-weight: 800; color: var(--teal); }
+    .tcard-name { font-size: 13px; font-weight: 500; }
+    .tcard-role { font-size: 12px; color: var(--text3); }
+
+    /* ── CTA SECTION ── */
+    .cta-section {
+      text-align: center; padding: 120px 48px;
+      position: relative; z-index: 1;
+      max-width: 800px; margin: 0 auto;
+    }
+    .cta-section h2 {
+      font-family: var(--font-head); font-size: clamp(36px, 5vw, 64px);
+      font-weight: 800; letter-spacing: -2px; line-height: 1.05;
+      margin-bottom: 20px;
+    }
+    .cta-section h2 em { color: var(--teal); font-style: italic; }
+    .cta-section p { font-size: 16px; color: var(--text2); margin-bottom: 36px; line-height: 1.7; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 48px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: relative; z-index: 1;
+    }
+    footer span { font-size: 13px; color: var(--text3); }
+    footer a { font-size: 13px; color: var(--text3); text-decoration: none; }
+    footer a:hover { color: var(--text2); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="{% url 'tracker:welcome' %}" class="nav-logo">
+      <div class="logo-dot"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></div>
+      HealthTrack
+    </a>
+    <div class="nav-spacer"></div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#testimonials">Stories</a>
+      <a href="{% url 'tracker:login' %}" class="nav-cta">Sign in</a>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-grid"></div>
+
+    <div class="hero-eyebrow"><span></span> Motor Rehabilitation Platform</div>
+
+    <h1 class="hero-title">
+      Recover with<br>
+      <span class="line2">precision.</span>
+    </h1>
+
+    <p class="hero-sub">Guided hand exercises, real-time feedback, and progress tracking — all in one place. Designed for patients, built with clinical accuracy.</p>
+
+    <div class="hero-actions">
+      <a href="{% url 'tracker:login' %}" class="btn-hero btn-hero-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        Start your recovery
+      </a>
+      <a href="#how" class="btn-hero btn-hero-outline">See how it works</a>
+    </div>
+
+    <div class="hero-stats">
+      <div>
+        <div class="hstat-num">2,400<span>+</span></div>
+        <div class="hstat-label">Patients recovering</div>
+      </div>
+      <div>
+        <div class="hstat-num">98<span>%</span></div>
+        <div class="hstat-label">Report improvement</div>
+      </div>
+      <div>
+        <div class="hstat-num">40<span>+</span></div>
+        <div class="hstat-label">Exercise programs</div>
+      </div>
+      <div>
+        <div class="hstat-num">14<span>ms</span></div>
+        <div class="hstat-label">Tracking response</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="section-eyebrow">What we offer</div>
+    <h2 class="section-title">Everything you need to <em>rebuild strength</em></h2>
+    <div class="features-grid">
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></div>
+        <div class="feat-title">Guided Exercises</div>
+        <div class="feat-desc">Step-by-step exercise programs designed by physiotherapists. Visual guides, rep counters, and rest timers built in.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        <div class="feat-title">Progress Tracking</div>
+        <div class="feat-desc">Visual charts show your strength and mobility gains over time. Every session is logged and compared to your baseline.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <div class="feat-title">Session Streaks</div>
+        <div class="feat-desc">Stay consistent with daily reminders and streak tracking. Science shows consistency is the single biggest predictor of recovery.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <div class="feat-title">Completion Badges</div>
+        <div class="feat-desc">Earn badges as you hit milestones. Gamified motivation that keeps you coming back to your recovery plan.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+        <div class="feat-title">Exercise Library</div>
+        <div class="feat-desc">Over 40 exercises across difficulty levels — from basic finger stretches to advanced grip strength protocols.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+        <div class="feat-title">Session Reports</div>
+        <div class="feat-desc">Download PDF summaries of your sessions to share with your physiotherapist or keep for personal records.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <div style="background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 80px 48px;" id="how">
+    <div style="max-width:1200px; margin:0 auto; position:relative; z-index:1;">
+      <div class="section-eyebrow" style="text-align:center;">How it works</div>
+      <h2 class="section-title" style="text-align:center; margin:0 auto 72px; max-width:500px;">Four steps to a <em>stronger recovery</em></h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-title">Create account</div>
+          <div class="step-desc">Sign up in under 60 seconds. Your physician may also set up your profile.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-title">Get your program</div>
+          <div class="step-desc">A personalized exercise plan is assigned based on your condition and goals.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-title">Do your exercises</div>
+          <div class="step-desc">Follow guided sessions daily. Track reps, sets, and difficulty as you go.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-title">Watch progress</div>
+          <div class="step-desc">Review your charts and bring data to your next clinical appointment.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TESTIMONIALS -->
+  <div class="testimonial-strip" id="testimonials">
+    <div class="section-eyebrow" style="text-align:center; margin-bottom:12px;">Patient stories</div>
+    <h2 class="section-title" style="text-align:center; margin:0 auto 40px; max-width:500px;">Real people, <em>real results</em></h2>
+    <div class="testimonials-inner">
+      <div class="tcard">
+        <div class="tcard-text">"After my surgery I had no idea how to stay consistent. HealthTrack gave me a <strong>clear daily plan</strong> and I could actually see myself getting better week by week."</div>
+        <div class="tcard-author"><div class="tcard-avatar">KA</div><div><div class="tcard-name">Karima A.</div><div class="tcard-role">Post-op recovery · 8 weeks</div></div></div>
+      </div>
+      <div class="tcard">
+        <div class="tcard-text">"The progress charts are incredibly motivating. Being able to show my physio <strong>real data</strong> from my sessions changed our conversations completely."</div>
+        <div class="tcard-author"><div class="tcard-avatar">YC</div><div><div class="tcard-name">Youssef C.</div><div class="tcard-role">Grip rehabilitation · 12 weeks</div></div></div>
+      </div>
+      <div class="tcard">
+        <div class="tcard-text">"I was skeptical at first but the <strong>streak system</strong> genuinely kept me accountable. I haven't missed a session in 3 months. My fine motor skills are back."</div>
+        <div class="tcard-author"><div class="tcard-avatar">SZ</div><div><div class="tcard-name">Sara Z.</div><div class="tcard-role">Motor disorder · 16 weeks</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div style="position:relative; overflow:hidden;">
+    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:600px; height:400px; background:radial-gradient(ellipse, rgba(0,229,195,0.06) 0%, transparent 70%); pointer-events:none;"></div>
+    <div class="cta-section">
+      <h2>Ready to start<br><em>recovering?</em></h2>
+      <p>Join thousands of patients who are rebuilding strength with guided, trackable exercise programs. Your recovery journey starts today.</p>
+      <a href="{% url 'tracker:login' %}" class="btn-hero btn-hero-primary" style="font-size:16px; padding:16px 36px; box-shadow:0 0 48px rgba(0,229,195,0.35);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="20" height="20"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        Get started — it's free
+      </a>
+    </div>
+  </div>
+
+  <footer>
+    <span>© 2026 HealthTrack · Casablanca General Hospital</span>
+    <div style="display:flex;gap:24px;">
+      <a href="#">Privacy</a>
+      <a href="#">Terms</a>
+      <a href="#">Contact</a>
+    </div>
+  </footer>
+
+</body>
+</html>
