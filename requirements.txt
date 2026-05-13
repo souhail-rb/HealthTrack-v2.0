@@ -1,0 +1,5 @@
+Django>=6.0.3
+mysqlclient
+opencv-python
+mediapipe
+numpy
