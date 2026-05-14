@@ -1,4 +1,4 @@
-Django>=6.0.3
+Django~=4.2.0
 mysqlclient
 opencv-python
 mediapipe
