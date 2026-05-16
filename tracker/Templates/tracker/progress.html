@@ -1,0 +1,62 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}My Progress{% endblock %}
+
+{% block content %}
+<div class="view" id="view-progress">
+  <div class="page-head"><h1>My Progress</h1><p>Week 1 of recovery · Tracking 6 metrics</p></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+    <div class="chart-card">
+      <div class="sec-title" style="margin-bottom:8px;">Sessions per week</div>
+      <div class="chart-tabs">
+        <button class="chart-tab active">4 Weeks</button>
+        <button class="chart-tab">8 Weeks</button>
+        <button class="chart-tab">All time</button>
+      </div>
+      <div class="chart-area"><canvas id="chart1"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="sec-title" style="margin-bottom:8px;">Completion rate %</div>
+      <div class="chart-tabs">
+        <button class="chart-tab active">4 Weeks</button>
+        <button class="chart-tab">8 Weeks</button>
+      </div>
+      <div class="chart-area"><canvas id="chart2"></canvas></div>
+    </div>
+  </div>
+
+  <div class="sec-title">Strength Metrics</div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;">
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;"><div style="font-size:12px;color:var(--text3);font-weight:600;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">Grip Strength</div><div style="font-family:var(--font-head);font-size:32px;font-weight:800;color:var(--teal);">+0%</div><div style="font-size:13px;color:var(--text2);margin-top:4px;">vs. baseline</div><div style="margin-top:14px;height:5px;background:var(--surface2);border-radius:3px;"><div style="height:100%;width:0%;background:var(--teal);border-radius:3px;"></div></div></div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;"><div style="font-size:12px;color:var(--text3);font-weight:600;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">Range of Motion</div><div style="font-family:var(--font-head);font-size:32px;font-weight:800;color:#7C8EFF;">+0°</div><div style="font-size:13px;color:var(--text2);margin-top:4px;">flexion improvement</div><div style="margin-top:14px;height:5px;background:var(--surface2);border-radius:3px;"><div style="height:100%;width:0%;background:#7C8EFF;border-radius:3px;"></div></div></div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;"><div style="font-size:12px;color:var(--text3);font-weight:600;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">Pain Level</div><div style="font-family:var(--font-head);font-size:32px;font-weight:800;color:var(--teal);">0/10</div><div style="font-size:13px;color:var(--text2);margin-top:4px;">from start</div><div style="margin-top:14px;height:5px;background:var(--surface2);border-radius:3px;"><div style="height:100%;width:0%;background:var(--teal);border-radius:3px;"></div></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const cfg = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#252D3A' }, ticks: { color: '#56677A', font: { family: 'Epilogue' } } }, y: { grid: { color: '#252D3A' }, ticks: { color: '#56677A', font: { family: 'Epilogue' } } } } };
+
+    new Chart(document.getElementById('chart1'), {
+      type: 'bar',
+      data: { labels: ['W1','W2','W3','W4'], datasets: [{ data: [0,0,0,0], backgroundColor: 'rgba(0,229,195,0.3)', borderColor: '#00E5C3', borderWidth: 2, borderRadius: 5 }] },
+      options: { ...cfg }
+    });
+    new Chart(document.getElementById('chart2'), {
+      type: 'line',
+      data: { labels: ['W1','W2','W3','W4'], datasets: [{ data: [0, 0, 0, 0], borderColor: '#7C8EFF', backgroundColor: 'rgba(124,142,255,0.1)', fill: true, tension: 0.4, pointBackgroundColor: '#7C8EFF', pointRadius: 5 }] },
+      options: { ...cfg }
+    });
+
+    document.querySelectorAll('.chart-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        tab.closest('.chart-card').querySelectorAll('.chart-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+      });
+    });
+  });
+</script>
+{% endblock %}
