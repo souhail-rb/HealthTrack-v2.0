@@ -7,6 +7,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
 from django.contrib import messages
 
 import json
@@ -51,9 +52,21 @@ def admin_patient_crud(request, patient_id=None):
     elif request.method == 'POST':
         try:
             data = json.loads(request.body)
+
+            # Create the auth user if username and password are provided
+            username = data.get('username')
+            password = data.get('password')
+            new_user = None
+            if username and password:
+                if User.objects.filter(username=username).exists():
+                    return JsonResponse({'error': 'Username already exists'}, status=400)
+                new_user = User.objects.create_user(username=username, password=password)
+
             new_patient = Patient.objects.create(
+                user=new_user,
                 name=data.get('name'),
                 age=data.get('age'),
+                gender=data.get('gender', ''),
                 height=data.get('height'), 
                 weight=data.get('weight')
             )
@@ -66,6 +79,21 @@ def admin_patient_crud(request, patient_id=None):
             return JsonResponse({'error': 'Patient ID required for update'}, status=400)
         try:
             data = json.loads(request.body)
+            
+            patient = Patient.objects.get(id=patient_id)
+            username = data.pop('username', None)
+            password = data.pop('password', None)
+            
+            if patient.user:
+                if username and username != patient.user.username:
+                    if User.objects.filter(username=username).exists():
+                        return JsonResponse({'error': 'Username already exists'}, status=400)
+                    patient.user.username = username
+                if password: 
+                    patient.user.set_password(password)
+                if username or password:
+                    patient.user.save()
+                    
             Patient.objects.filter(id=patient_id).update(**data)
             return JsonResponse({'message': 'Updated successfully'})
         except Exception as e:
@@ -75,8 +103,12 @@ def admin_patient_crud(request, patient_id=None):
         if not patient_id:
             return JsonResponse({'error': 'Patient ID required for deletion'}, status=400)
         
-        deleted_count, _ = Patient.objects.filter(id=patient_id).delete()
-        if deleted_count > 0:
+        patient = Patient.objects.filter(id=patient_id).first()
+        if patient:
+            user = patient.user
+            patient.delete()
+            if user: 
+                user.delete()
             return JsonResponse({'message': 'Deleted successfully'})
         return JsonResponse({'error': 'Patient not found'}, status=404)
 

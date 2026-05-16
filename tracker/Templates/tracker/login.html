@@ -63,21 +63,21 @@
 
     .theme-toggle {
       position: fixed;
-      top: 18px;
-      right: 18px;
+      top: 24px;
+      right: 24px;
       z-index: 100;
+      width: 38px; height: 38px; border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text2);
-      padding: 8px;
-      border-radius: 8px;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      padding: 0;
       transition: all 0.3s ease;
     }
-    .theme-toggle:hover { border-color: var(--teal); color: var(--text); }
+    .theme-toggle:hover { background: var(--surface2); border-color: var(--border2); color: var(--text); }
 
     .panel-right { display: flex; align-items: center; justify-content: center; padding: 48px; background: var(--bg); }
     .login-box { width: 100%; max-width: 400px; animation: fadeUp 0.5s ease both; }
@@ -117,7 +117,7 @@
 <body>
 
   <button id="theme-btn" class="theme-toggle" title="Toggle Theme">
-    <svg id="theme-icon" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <svg id="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
   </button>
 
   <div class="panel-left">
