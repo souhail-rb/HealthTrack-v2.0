@@ -1,5 +1,8 @@
-Django~=4.2.0
-mysqlclient
+# For Windows users who cannot install mysqlclient, comment out 'mysqlclient'
+# and uncomment 'pymysql'. Then, ensure the workaround in healthtrack/__init__.py is active.
+Django>=5.0
+
+mysqlclient # The recommended, native database driver.
 opencv-python
 mediapipe
 numpy
