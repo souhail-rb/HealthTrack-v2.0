@@ -111,6 +111,8 @@ export interface BadgesResponse {
 export interface FrameResult {
   hand_detected: boolean;
   state: string;
+  /** Current ratio or angle, as compared with the thresholds in constants/exercises.ts. */
+  measurement: number | null;
   rep_completed: boolean;
   reps_count: number;
   target_reps: number;

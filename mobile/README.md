@@ -43,7 +43,8 @@ it over HTTPS, and do not use `runserver` or a MySQL root account without a pass
 
 Expo Go cannot run MediaPipe on the phone, so `src/hooks/useTracking.ts` takes a photo, sends it to
 `POST /api/exercises/<id>/frame/`, and repeats. The server runs the same detection as the web app
-(`tracker/camera.py`). Expect a few frames per second, so reps should be done slowly.
+(`tracker/camera.py`). Expect a few frames per second, so hold each position
+for about a second. The screen shows which movement it is waiting for and how close the hand is.
 `src/constants/exercises.ts` documents the thresholds and must be kept in step with that file.
 
 ## Checks

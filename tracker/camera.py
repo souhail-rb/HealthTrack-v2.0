@@ -7,6 +7,7 @@ from mediapipe.tasks.python.vision import HandLandmarker, HandLandmarkerOptions
 import os
 import threading
 import numpy as np
+from collections import namedtuple
 from .models import Exercise
 
 # State each exercise starts in, and the state it passes through during a rep.
@@ -16,6 +17,19 @@ REP_STATES = {
     'SPREAD': ('together', 'spread'),
     'CURL': ('straight', 'curled'),
 }
+
+
+Point = namedtuple('Point', 'x y z')
+
+
+def to_pixels(hand_landmarks, image):
+    """Image landmarks in pixels, so x, y and z share one scale whatever the photo's shape.
+
+    The exercise thresholds fit these. MediaPipe's world landmarks flatten the hand:
+    fully open hands mostly measure below the 1.8 "open" and 160 degree "straight" limits.
+    """
+    height, width = image.shape[:2]
+    return [Point(p.x * width, p.y * height, p.z * width) for p in hand_landmarks]
 
 
 def create_landmarker():
@@ -45,6 +59,7 @@ class VideoCamera:
 
         self.hand_detected = False
         self.rep_counter = 0
+        self.measurement = None  # latest ratio (or angle) compared with the thresholds
         # Set initial state based on exercise
         self.rep_state = REP_STATES.get(self.activity_type, ('open',))[0]
         self.landmarker = create_landmarker()
@@ -80,12 +95,8 @@ class VideoCamera:
                     for start, end in self.connections:
                         cv2.line(image, points[start], points[end], (0, 255, 0), 2)
 
-                # Process exercise logic using World Landmarks (3D metric) for accuracy
                 # Only track the first hand to avoid state conflicts
-                if result.hand_world_landmarks:
-                    self.process_exercise(result.hand_world_landmarks[0])
-                elif result.hand_landmarks:
-                    self.process_exercise(result.hand_landmarks[0])
+                self.process_exercise(to_pixels(result.hand_landmarks[0], image))
 
                 # Display state
                 cv2.putText(image, f'State: {self.rep_state.upper()}', (10, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
@@ -165,7 +176,7 @@ class VideoCamera:
         # Normalize against hand size (scale invariant)
         scale = self._get_reference_scale(landmarks)
         if scale == 0: return
-        ratio = avg_dist / scale
+        ratio = self.measurement = avg_dist / scale
 
         # Thresholds: ~2.3x scale is open, ~1.3x scale is closed (fist)
         if self.rep_state == 'open' and ratio < 1.3:
@@ -182,7 +193,7 @@ class VideoCamera:
         # Normalize
         scale = self._get_reference_scale(landmarks)
         if scale == 0: return
-        ratio = dist / scale
+        ratio = self.measurement = dist / scale
 
         # Thresholds: Pinch is usually < 0.3 of palm size
         if self.rep_state == 'released' and ratio < 0.3:
@@ -197,7 +208,7 @@ class VideoCamera:
         dist = self._get_distance(landmarks[8], landmarks[20])
         scale = self._get_reference_scale(landmarks)
         if scale == 0: return
-        ratio = dist / scale
+        ratio = self.measurement = dist / scale
 
         # Thresholds: Spread > 1.5x palm size, Together < 1.0x
         if self.rep_state == 'together' and ratio > 1.5:
@@ -215,7 +226,7 @@ class VideoCamera:
             if angle is not None: flexions.append(angle)
         
         if not flexions: return
-        avg_angle = np.mean(flexions)
+        avg_angle = self.measurement = np.mean(flexions)
 
         # Thresholds: Straight > 160 deg, Curled < 100 deg
         if self.rep_state == 'straight' and avg_angle < 100:
@@ -268,6 +279,7 @@ class FrameTracker(VideoCamera):
         self.exercise_id = exercise.pk
         self.activity_type = exercise.activity_type
         self.rep_counter = exercise.reps_count
+        self.measurement = None
         states = REP_STATES[self.activity_type]
         self.rep_state = rep_state if rep_state in states else states[0]
 
@@ -284,5 +296,4 @@ class FrameTracker(VideoCamera):
             if FrameTracker._shared_landmarker is None:
                 FrameTracker._shared_landmarker = create_landmarker()
             result = FrameTracker._shared_landmarker.detect(mp_image)
-        hands = result.hand_world_landmarks or result.hand_landmarks
-        return hands[0] if hands else None
+        return to_pixels(result.hand_landmarks[0], image) if result.hand_landmarks else None

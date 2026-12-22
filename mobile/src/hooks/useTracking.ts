@@ -11,8 +11,8 @@ import type { ActivityType, ExerciseSession } from '../types';
 
 type Phase = 'idle' | 'starting' | 'running' | 'stopping';
 
-/** Pause between frames; capture and upload time come on top. */
-const FRAME_GAP_MS = 60;
+/** Fast movement blurs a photo now and then; only report the hand as lost after this many in a row. */
+const MAX_MISSES = 3;
 const MOCK_FRAME_MS = 350;
 const ERROR_BACKOFF_MS = 1000;
 const CAPTURE_TIMEOUT_MS = 5000;
@@ -43,12 +43,13 @@ async function captureFrame(camera: CameraView): Promise<string> {
 
 /**
  * Runs one exercise set: start, a loop that sends camera frames to the server's
- * hand tracker one at a time, and stop.
+ * hand tracker in order, and stop.
  */
 export function useTracking(activity: ActivityType, camera: RefObject<CameraView | null>, cameraReady: boolean) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [session, setSession] = useState<ExerciseSession | null>(null);
   const [state, setState] = useState<string | null>(null);
+  const [measurement, setMeasurement] = useState<number | null>(null);
   const [handDetected, setHandDetected] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,36 +97,56 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
     const active = () => run.current?.session.id === id;
     let handState = '';
     let failures = 0;
-    while (active()) {
+    let misses = MAX_MISSES;
+
+    const failed = (e: unknown) => {
+      // One dropped frame is normal on Wi-Fi; only report a run of them.
+      if (++failures >= 3 && active()) {
+        setError(getErrorMessage(e));
+        setHandDetected(false);
+      }
+      return sleep(ERROR_BACKOFF_MS);
+    };
+
+    const send = async (image: string) => {
       try {
-        let image = '';
-        if (USE_MOCK_API) {
-          await sleep(MOCK_FRAME_MS);
-        } else if (canCapture.current && camera.current) {
-          image = await captureFrame(camera.current);
-        } else {
-          await sleep(300); // no camera: reps can still be added by hand
-          continue;
-        }
-        if (!active()) return;
         const frame = await api.sendFrame(id, image, handState);
         failures = 0;
         handState = frame.state;
         if (!mounted.current) return;
         setError(null);
         setState(frame.state);
-        setHandDetected(frame.hand_detected);
+        misses = frame.hand_detected ? 0 : misses + 1;
+        if (frame.hand_detected) setMeasurement(frame.measurement);
+        setHandDetected(misses < MAX_MISSES);
         applyReps(frame.reps_count, frame.is_completed);
-        await sleep(FRAME_GAP_MS);
       } catch (e) {
-        // One dropped frame is normal on Wi-Fi; only report a run of them.
-        if (++failures >= 3 && active()) {
-          setError(getErrorMessage(e));
-          setHandDetected(false);
-        }
-        await sleep(ERROR_BACKOFF_MS);
+        await failed(e);
       }
+    };
+
+    // The next photo is taken while the last one is still being checked, which
+    // catches quicker movements. Frames are sent in order: each needs the last state.
+    let sending = Promise.resolve();
+    while (active()) {
+      let image = '';
+      if (USE_MOCK_API) {
+        await sleep(MOCK_FRAME_MS);
+      } else if (canCapture.current && camera.current) {
+        try {
+          image = await captureFrame(camera.current);
+        } catch (e) {
+          await failed(e);
+          continue;
+        }
+      } else {
+        await sleep(300); // no camera: reps can still be added by hand
+        continue;
+      }
+      await sending;
+      if (active()) sending = send(image);
     }
+    await sending;
   }, [applyReps, camera]);
 
   const start = useCallback(async () => {
@@ -134,6 +155,7 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
     setPhase('starting');
     setError(null);
     setState(null);
+    setMeasurement(null);
     setHandDetected(false);
     try {
       const started = await api.startExercise(activity);
@@ -175,5 +197,5 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
     };
   }, [stop]);
 
-  return { phase, session, state, handDetected, error, start, stop, addRep };
+  return { phase, session, state, measurement, handDetected, error, start, stop, addRep };
 }

@@ -208,6 +208,7 @@ class FrameView(PatientAPIView):
         return Response({
             'hand_detected': bool(landmarks),
             'state': tracker.rep_state,
+            'measurement': None if tracker.measurement is None else round(float(tracker.measurement), 2),
             'rep_completed': rep_completed,
             'reps_count': exercise.reps_count,
             'target_reps': exercise.target_reps,

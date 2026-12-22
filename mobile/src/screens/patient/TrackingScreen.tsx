@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner, Button, IconButton, ProgressBar } from '../../components/ui';
 import { USE_MOCK_API } from '../../config';
-import { EXERCISES } from '../../constants/exercises';
+import { EXERCISES, nextMovement } from '../../constants/exercises';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import { useTracking } from '../../hooks/useTracking';
 import type { RootStackParamList } from '../../navigation/types';
@@ -30,7 +30,7 @@ export function TrackingScreen({ route, navigation }: NativeStackScreenProps<Roo
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [pictureSize, setPictureSize] = useState<string>();
-  const { phase, session, state, handDetected, error, start, stop, addRep } =
+  const { phase, session, state, measurement, handDetected, error, start, stop, addRep } =
     useTracking(exercise.activity_type, camera, cameraReady);
 
   const running = phase === 'running';
@@ -51,6 +51,8 @@ export function TrackingScreen({ route, navigation }: NativeStackScreenProps<Roo
     if (permission?.canAskAgain) void requestPermission();
     else void Linking.openSettings();
   };
+
+  const movement = nextMovement(exercise.activity_type, state, measurement);
 
   let status = 'READY';
   if (finished) status = 'SET COMPLETE';
@@ -94,6 +96,12 @@ export function TrackingScreen({ route, navigation }: NativeStackScreenProps<Roo
         </View>
       </View>
 
+      {running && (
+        <View style={styles.movement}>
+          <Text style={styles.prompt}>{handDetected ? movement.prompt : 'Hold your whole hand in view, palm to the camera'}</Text>
+          <ProgressBar value={handDetected ? movement.progress : 0} tone="gold" />
+        </View>
+      )}
       {USE_MOCK_API && <Banner tone="gold" message="Demo mode: these reps are simulated, not read from the camera." />}
       {(error ?? cameraError) && <Banner message={error ?? cameraError ?? ''} />}
 
@@ -150,6 +158,8 @@ const createStyles = (c: Colors) => StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#8A97A8' },
   dotActive: { backgroundColor: '#00E5C3' },
   stateText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 0.6 },
+  movement: { gap: 8 },
+  prompt: { color: c.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   counter: { gap: 10 },
   reps: { color: c.text, fontSize: 52, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
   target: { color: c.textMuted, fontSize: 20, fontWeight: '600' },

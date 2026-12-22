@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .api import services
-from .camera import FrameTracker
+from .camera import FrameTracker, to_pixels
 from .models import Exercise, Measurement, Patient
 
 UTC = dt_timezone.utc
@@ -147,6 +147,7 @@ class ExerciseTests(ApiTestCase):
         self.assertEqual(seen, [(True, 'open', False, 0), (True, 'closed', False, 0),
                                 (False, 'closed', False, 0), (True, 'open', True, 1)])
         self.assertEqual(Exercise.objects.get(pk=pk).reps_count, 1)
+        self.assertEqual(data['measurement'], 2.3)
 
     def test_real_landmarker_and_bad_images(self):
         pk = self.start().data['id']
@@ -383,3 +384,14 @@ class CameraStateTests(SimpleTestCase):
     def test_unknown_state_falls_back_to_the_initial_one(self):
         tracker = FrameTracker(Exercise(activity_type='SPREAD'), 'closed')
         self.assertEqual(tracker.rep_state, 'together')
+
+    def test_measurements_do_not_depend_on_the_photo_shape(self):
+        # The same hand, 100 px palm and 200 px fingers, in a tall and in a wide photo.
+        for height, width in ((800, 400), (400, 800)):
+            hand = [SimpleNamespace(x=0.0, y=0.0, z=0.0) for _ in range(21)]
+            hand[9].y = 100 / height
+            for tip in (8, 12, 16, 20):
+                hand[tip].x = 200 / width
+            tracker = FrameTracker(Exercise(activity_type='OPEN_CLOSE'))
+            tracker.process_exercise(to_pixels(hand, np.zeros((height, width, 3))))
+            self.assertAlmostEqual(tracker.measurement, 2.0)

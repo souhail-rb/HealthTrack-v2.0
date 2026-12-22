@@ -298,7 +298,7 @@ export const mockApi: Api = {
       if (repCompleted) setSessionReps(session, session.reps_count + 1);
     }
     return reply({
-      hand_detected: true, state: next, rep_completed: repCompleted,
+      hand_detected: true, state: next, measurement: next === rest.state ? rest.value : active.value, rep_completed: repCompleted,
       reps_count: session.reps_count, target_reps: session.target_reps, is_completed: session.is_completed,
     });
   },

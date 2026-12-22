@@ -4,7 +4,7 @@ import type { ActivityType } from '../types';
  * Ported from tracker/camera.py. The Django server runs the detection; these
  * values describe it to the user and must be kept in step with that file.
  *
- * Landmarks are MediaPipe's 21 hand points. Distances are 3D and divided by the
+ * Landmarks are MediaPipe's 21 hand points in the image, in pixels. Distances are 3D and divided by the
  * palm scale, so they do not depend on hand size or distance to the camera.
  */
 export const LANDMARK = {
@@ -43,6 +43,8 @@ interface Threshold {
   state: string;
   comparison: '<' | '>';
   value: number;
+  /** Tells the patient how to get into this state. */
+  prompt: string;
 }
 
 export interface ExerciseDefinition {
@@ -60,32 +62,40 @@ export const EXERCISES: Record<ActivityType, ExerciseDefinition> = {
     name: 'Open/Close Hand',
     metric: 'Average distance from fingertips (8, 12, 16, 20) to wrist (0)',
     unit: 'palm',
-    rest: { state: 'open', comparison: '>', value: 1.8 },
-    active: { state: 'closed', comparison: '<', value: 1.3 },
+    rest: { state: 'open', comparison: '>', value: 1.8, prompt: 'Open your hand wide' },
+    active: { state: 'closed', comparison: '<', value: 1.3, prompt: 'Close your hand' },
     instruction: 'Close your hand into a fist, then open it fully.',
   },
   PINCH: {
     name: 'Thumb-Index Pinch',
     metric: 'Distance between thumb tip (4) and index tip (8)',
     unit: 'palm',
-    rest: { state: 'released', comparison: '>', value: 0.6 },
-    active: { state: 'pinched', comparison: '<', value: 0.3 },
+    rest: { state: 'released', comparison: '>', value: 0.6, prompt: 'Release the pinch' },
+    active: { state: 'pinched', comparison: '<', value: 0.3, prompt: 'Pinch thumb and index finger' },
     instruction: 'Touch your thumb to your index finger, then release.',
   },
   SPREAD: {
     name: 'Finger spread',
     metric: 'Distance between index tip (8) and pinky tip (20)',
     unit: 'palm',
-    rest: { state: 'together', comparison: '<', value: 1.0 },
-    active: { state: 'spread', comparison: '>', value: 1.5 },
+    rest: { state: 'together', comparison: '<', value: 1.0, prompt: 'Bring your fingers together' },
+    active: { state: 'spread', comparison: '>', value: 1.5, prompt: 'Spread your fingers wide' },
     instruction: 'Spread your fingers wide, then bring them together.',
   },
   CURL: {
     name: 'Finger curl',
     metric: 'Average interior angle at the PIP and DIP joints of 4 fingers',
     unit: 'degrees',
-    rest: { state: 'straight', comparison: '>', value: 160 },
-    active: { state: 'curled', comparison: '<', value: 100 },
+    rest: { state: 'straight', comparison: '>', value: 160, prompt: 'Straighten your fingers' },
+    active: { state: 'curled', comparison: '<', value: 100, prompt: 'Curl your fingers in' },
     instruction: 'Curl your fingers in, then straighten them.',
   },
 };
+
+/** The movement the tracker is waiting for, and how far along it is (0 to 1). */
+export function nextMovement(activity: ActivityType, state: string | null, measurement: number | null) {
+  const { rest, active } = EXERCISES[activity];
+  const [from, to] = state === active.state ? [active, rest] : [rest, active];
+  const progress = measurement === null ? 0 : (measurement - from.value) / (to.value - from.value);
+  return { prompt: to.prompt, progress: Math.min(Math.max(progress, 0), 1) };
+}
