@@ -11,7 +11,7 @@ You need Django and Expo running on the same computer, and a phone with Expo Go 
    ```bash
    pip install -r requirements.txt
    python manage.py migrate
-   python manage.py runserver 0.0.0.0:8000
+   python manage.py runserver
    ```
 
    Create the first physician account once with `python manage.py createsuperuser`.
@@ -23,8 +23,8 @@ You need Django and Expo running on the same computer, and a phone with Expo Go 
    npx expo start
    ```
 
-The app finds Django by itself on the computer running Expo. The Account screen shows the address in
-use. For a server elsewhere, set `EXPO_PUBLIC_API_URL` (see `.env.example`).
+The phone only talks to Expo, which passes API requests on to Django (`metro.config.js`), so there is
+no IP address or firewall rule to set up. For a server elsewhere, set `EXPO_PUBLIC_API_URL` (see `.env.example`).
 
 Sign in on the Physician tab and add patients under Patients. Open a patient to set their exercise
 program, write notes and record measurements.
