@@ -1,5 +1,8 @@
 import { EXERCISES } from '../constants/exercises';
-import type { ActivityType, Badge, ExerciseSession, Patient, PatientInput, ProgramExercise } from '../types';
+import type { 
+  ActivityType, Assignment, Badge, ExerciseSession, Measurement, Metric, Overview, Patient, PatientInput,
+  PhysicianNote, Program, ProgramExercise,
+} from '../types';
 import { addDays, dayKey } from '../utils/dates';
 import type { Api } from './index';
 
@@ -10,7 +13,7 @@ export const DEMO_ACCOUNTS = {
   physician: { username: 'dr.idrissi', password: 'demo1234' },
 } as const;
 
-const PROGRAM: Pick<ProgramExercise, 'activity_type' | 'difficulty' | 'estimated_minutes' | 'sets' | 'target_reps'>[] = [
+const PROGRAM: Assignment[] = [
   { activity_type: 'OPEN_CLOSE', difficulty: 'Easy', estimated_minutes: 3, sets: 3, target_reps: 10 },
   { activity_type: 'PINCH', difficulty: 'Medium', estimated_minutes: 5, sets: 3, target_reps: 15 },
   { activity_type: 'SPREAD', difficulty: 'Medium', estimated_minutes: 4, sets: 2, target_reps: 12 },
@@ -50,8 +53,6 @@ function seedSessions(): ExerciseSession[] {
       result.push(makeSession(activity, new Date(start.getTime() + n * 600_000), ratio, 3 + (ago % 4)));
     }
   }
-  const last = result.at(-1);
-  if (last) last.notes = 'Great consistency this week. Focus on the pinch exercise and keep your wrist straight.';
   const now = Date.now();
   for (let n = 0; n < 3; n++) result.push(makeSession('OPEN_CLOSE', new Date(now - (4 - n) * 1000), 1, 3));
   result.push(makeSession('PINCH', new Date(now), 0.55, 2));
@@ -60,12 +61,51 @@ function seedSessions(): ExerciseSession[] {
 
 const sessions = seedSessions();
 
-const patients: Patient[] = [
+type StoredPatient = Omit<Patient, 'reset_requested'> & { reset_requested?: boolean };
+
+const patients: StoredPatient[] = [
   { id: 1, user_id: 2, username: 'sara', name: 'Sara Alami', age: 42, gender: 'Female', height: '165.00', weight: '61.50' },
-  { id: 2, user_id: 3, username: 'omar', name: 'Omar Benali', age: 58, gender: 'Male', height: '178.00', weight: '82.00' },
+  { id: 2, user_id: 3, username: 'omar', reset_requested: true, name: 'Omar Benali', age: 58, gender: 'Male', height: '178.00', weight: '82.00' },
   { id: 3, user_id: 4, username: 'lina', name: 'Lina Haddad', age: 35, gender: 'Female', height: '170.00', weight: '64.00' },
   { id: 4, user_id: null, username: null, name: 'Youssef Tazi', age: 67, gender: 'Male', height: '172.50', weight: '76.20' },
 ];
+
+/** Care plan per patient. Only patient 1 (the demo login) has sessions. */
+interface Care {
+  program: Program;
+  notes: PhysicianNote[];
+  measurements: Measurement[];
+}
+const care = new Map<number, Care>();
+
+function careFor(patientId: number): Care {
+  let entry = care.get(patientId);
+  if (!entry) {
+    entry = { program: { program_weeks: 12, exercises: PROGRAM.map((p) => ({ ...p })) }, notes: [], measurements: [] };
+    care.set(patientId, entry);
+  }
+  return entry;
+}
+
+function measurement(daysAgo: number, values: Partial<Measurement>): Measurement {
+  return {
+    id: nextId++, recorded_at: addDays(new Date(), -daysAgo).toISOString(),
+    pain_level: null, grip_strength: null, range_of_motion: null, ...values,
+  };
+}
+
+const sara = careFor(1);
+sara.notes.push({
+  id: nextId++, author: 'Dr. Idrissi', date: dayKey(addDays(new Date(), -1)),
+  text: 'Great consistency this week. Focus on the pinch exercise and keep your wrist straight.',
+});
+sara.measurements.push( // newest first
+  measurement(1, { pain_level: 2 }),
+  measurement(7, { grip_strength: '23.6', range_of_motion: 84 }),
+  measurement(52, { pain_level: 7, grip_strength: '20.0', range_of_motion: 60 }),
+);
+
+let reportsShared = 1;
 
 const wait = (ms = 250) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -73,6 +113,8 @@ async function reply<T>(value: T): Promise<T> {
   await wait();
   return JSON.parse(JSON.stringify(value)) as T; // callers must not share our objects
 }
+
+const sessionsOf = (patientId: number) => (patientId === 1 ? sessions : []);
 
 function findSession(id: number): ExerciseSession {
   const session = sessions.find((s) => s.id === id);
@@ -87,9 +129,9 @@ function setSessionReps(session: ExerciseSession, reps: number) {
   session.is_completed = reps >= session.target_reps;
 }
 
-function todaysExercises(): ProgramExercise[] {
-  return PROGRAM.map((item) => {
-    const today = sessions.filter((s) => s.activity_type === item.activity_type && isToday(s));
+function todaysExercises(patientId: number): ProgramExercise[] {
+  return careFor(patientId).program.exercises.map((item) => {
+    const today = sessionsOf(patientId).filter((s) => s.activity_type === item.activity_type && isToday(s));
     const completed = Math.min(today.filter((s) => s.is_completed).length, item.sets);
     const open = today.find((s) => !s.is_completed);
     const done = Math.min(completed + (open ? open.reps_count / open.target_reps : 0), item.sets);
@@ -103,8 +145,8 @@ function todaysExercises(): ProgramExercise[] {
   });
 }
 
-function streak(): number {
-  const days = new Set(sessions.filter((s) => s.reps_count > 0).map((s) => dayKey(new Date(s.start_time))));
+function streak(of = sessions): number {
+  const days = new Set(of.filter((s) => s.reps_count > 0).map((s) => dayKey(new Date(s.start_time))));
   let day = new Date();
   if (!days.has(dayKey(day))) day = addDays(day, -1);
   let count = 0;
@@ -112,39 +154,82 @@ function streak(): number {
   return count;
 }
 
+function metric(patientId: number, field: 'pain_level' | 'grip_strength' | 'range_of_motion'): Metric | null {
+  const recorded = careFor(patientId).measurements.filter((m) => m[field] !== null);
+  const latest = recorded[0];
+  const first = recorded.at(-1);
+  if (!latest || !first) return null;
+  return {
+    value: Number(latest[field]), baseline: Number(first[field]), count: recorded.length,
+    date: dayKey(new Date(latest.recorded_at)),
+  };
+}
+
+function overviewOf(patientId: number): Overview {
+  const now = new Date();
+  const own = sessionsOf(patientId);
+  const calendar = new Map<string, 'done' | 'partial'>();
+  for (const session of own) {
+    const start = new Date(session.start_time);
+    if (start.getMonth() !== now.getMonth() || start.getFullYear() !== now.getFullYear()) continue;
+    const key = dayKey(start);
+    calendar.set(key, session.is_completed && calendar.get(key) !== 'partial' ? 'done' : 'partial');
+  }
+  const ratios = own.map((s) => Math.min(s.reps_count / s.target_reps, 1));
+  return {
+    patient: { id: patientId, name: patients.find((p) => p.id === patientId)?.name ?? '' },
+    date: dayKey(now),
+    recovery_week: own.length ? 8 : 1,
+    program_weeks: careFor(patientId).program.program_weeks,
+    kpis: {
+      sessions_done: own.filter((s) => s.is_completed).length,
+      current_streak: streak(own),
+      avg_completion: ratios.length ? Math.round((100 * ratios.reduce((a, b) => a + b, 0)) / ratios.length) : 0,
+      total_reps: own.reduce((sum, s) => sum + s.reps_count, 0),
+    },
+    todays_exercises: todaysExercises(patientId),
+    calendar: [...calendar].map(([date, status]) => ({ date, status })),
+    physician_notes: careFor(patientId).notes.slice(0, 3),
+    metrics: {
+      grip_strength: metric(patientId, 'grip_strength'),
+      range_of_motion: metric(patientId, 'range_of_motion'),
+      pain_level: metric(patientId, 'pain_level'),
+    },
+  };
+}
+
 function badges(): Badge[] {
   const done = sessions.filter((s) => s.is_completed).length;
   const gripReps = sessions
     .filter((s) => s.activity_type === 'OPEN_CLOSE')
     .reduce((sum, s) => sum + s.reps_count, 0);
-  const rows: [string, string, string, string, number | null, number][] = [
+  const rows: [string, string, string, string, number, number][] = [
     ['on_fire', 'On Fire', '🔥', '7-day streak', streak(), 7],
     ['consistent', 'Consistent', '⚡', '30 sessions done', done, 30],
     ['first_week', 'First Week', '🏅', 'Complete week 1', 7, 7],
     ['grip_master', 'Grip Master', '💪', '500 grip reps', gripReps, 500],
     ['perfectionist', 'Perfectionist', '🎯', '100% on 5 days', 5, 5],
     ['early_bird', 'Early Bird', '🌅', '10 morning sessions', 10, 10],
-    ['improver', 'Improver', '📈', '+10% grip in 4 weeks', null, 10],
+    ['improver', 'Improver', '📈', '+10% grip in 4 weeks', 7, 10],
     ['champion', 'Champion', '🏆', 'Complete 100 sessions', done, 100],
     ['diamond', 'Diamond', '💎', '30-day streak', streak(), 30],
-    ['rocket', 'Rocket', '🚀', 'Finish program', null, 1],
-    ['mindful', 'Mindful', '🧠', 'Log pain 14 days', null, 14],
-    ['sharer', 'Sharer', '🤝', 'Share 5 reports', null, 5],
+    ['rocket', 'Rocket', '🚀', 'Train in 12 program weeks', 8, 12],
+    ['mindful', 'Mindful', '🧠', 'Log pain 14 days', 2, 14],
+    ['sharer', 'Sharer', '🤝', 'Share 5 reports', reportsShared, 5],
     ['night_owl', 'Night Owl', '🌙', '10 evening sessions', 6, 10],
     ['all_star', 'All-Star', '⭐', 'Perfect week', 4, 7],
-    ['graduate', 'Graduate', '🎓', 'Level up 3 exercises', null, 3],
+    ['graduate', 'Graduate', '🎓', 'Level up 3 exercises', 1, 3],
   ];
   return rows.map(([id, name, emoji, description, value, goal]) => ({
     id, name, emoji, description, goal,
-    earned: value !== null && value >= goal,
-    progress: Math.min(value ?? 0, goal),
-    available: value !== null,
+    earned: value >= goal,
+    progress: Math.min(value, goal),
   }));
 }
 
 function checkUsername(username: string | undefined, ownId?: number) {
   if (username && patients.some((p) => p.username === username && p.id !== ownId)) {
-    throw new Error('username: Username already exists');
+    throw new Error('Username already exists');
   }
 }
 
@@ -168,33 +253,7 @@ export const mockApi: Api = {
     };
   },
 
-  overview() {
-    const now = new Date();
-    const calendar = new Map<string, 'done' | 'partial'>();
-    for (const session of sessions) {
-      const start = new Date(session.start_time);
-      if (start.getMonth() !== now.getMonth() || start.getFullYear() !== now.getFullYear()) continue;
-      const key = dayKey(start);
-      calendar.set(key, session.is_completed && calendar.get(key) !== 'partial' ? 'done' : 'partial');
-    }
-    const ratios = sessions.map((s) => Math.min(s.reps_count / s.target_reps, 1));
-    return reply({
-      patient: { id: 1, name: 'Sara Alami' },
-      date: dayKey(now),
-      recovery_week: 8,
-      kpis: {
-        sessions_done: sessions.filter((s) => s.is_completed).length,
-        current_streak: streak(),
-        avg_completion: Math.round((100 * ratios.reduce((a, b) => a + b, 0)) / ratios.length),
-        total_reps: sessions.reduce((sum, s) => sum + s.reps_count, 0),
-      },
-      todays_exercises: todaysExercises(),
-      calendar: [...calendar].map(([date, status]) => ({ date, status })),
-      physician_notes: sessions.flatMap((s) =>
-        s.notes ? [{ id: s.id, text: s.notes, date: dayKey(new Date(s.start_time)) }] : []),
-      metrics: { grip_strength: 18, range_of_motion: 24, pain_level: 2 },
-    });
-  },
+  overview: () => reply(overviewOf(1)),
 
   history: () => reply([...sessions].reverse()),
 
@@ -207,6 +266,7 @@ export const mockApi: Api = {
     let session = sessions.find((s) => s.activity_type === activity && isToday(s) && !s.is_completed);
     if (!session) {
       session = makeSession(activity, new Date(), 0, 0);
+      session.target_reps = sara.program.exercises.find((e) => e.activity_type === activity)?.target_reps ?? session.target_reps;
       sessions.push(session);
     }
     framesInState = 0;
@@ -261,7 +321,70 @@ export const mockApi: Api = {
     });
   },
 
-  patients: () => reply(patients),
+  async forgotPassword(username) {
+    await wait();
+    const patient = patients.find((p) => p.username === username);
+    if (patient) patient.reset_requested = true;
+  },
+
+  async changePassword(current) {
+    await wait();
+    if (current !== 'demo1234') throw new Error('Your current password is not correct.');
+    return { access: 'mock', refresh: 'mock' }; // the demo password itself stays the same
+  },
+
+  async logPain(level) {
+    await wait();
+    const latest = sara.measurements[0];
+    if (latest?.pain_level != null && dayKey(new Date(latest.recorded_at)) === dayKey(new Date())) {
+      latest.pain_level = level;
+    } else {
+      sara.measurements.unshift(measurement(0, { pain_level: level }));
+    }
+  },
+
+  async reportShared() {
+    reportsShared++;
+  },
+
+  patients: () => reply(patients.map((p) => ({ ...p, reset_requested: !!p.reset_requested }))),
+
+  patientSummary(id) {
+    const patient = patients.find((p) => p.id === id);
+    if (!patient) return Promise.reject(new Error('Patient not found'));
+    return reply({
+      patient: { ...patient, reset_requested: !!patient.reset_requested },
+      overview: overviewOf(id),
+      sessions: [...sessionsOf(id)].reverse().slice(0, 10),
+      notes: careFor(id).notes,
+      measurements: careFor(id).measurements,
+    });
+  },
+
+  async saveProgram(patientId, program) {
+    await wait();
+    careFor(patientId).program = JSON.parse(JSON.stringify(program)) as Program;
+  },
+
+  async addNote(patientId, text) {
+    await wait();
+    careFor(patientId).notes.unshift({ id: nextId++, text, author: 'Dr. Idrissi', date: dayKey(new Date()) });
+  },
+
+  async deleteNote(id) {
+    await wait();
+    for (const entry of care.values()) entry.notes = entry.notes.filter((n) => n.id !== id);
+  },
+
+  async addMeasurement(patientId, input) {
+    await wait();
+    careFor(patientId).measurements.unshift(measurement(0, input));
+  },
+
+  async deleteMeasurement(id) {
+    await wait();
+    for (const entry of care.values()) entry.measurements = entry.measurements.filter((m) => m.id !== id);
+  },
 
   async createPatient({ password: _password, username, ...input }: PatientInput) {
     await wait();
@@ -270,11 +393,12 @@ export const mockApi: Api = {
     patients.push({ ...input, id, user_id: username ? 100 + id : null, username: username ?? null });
   },
 
-  async updatePatient(id, { password: _password, username, ...input }) {
+  async updatePatient(id, { password, username, ...input }) {
     await wait();
     checkUsername(username, id);
     const patient = patients.find((p) => p.id === id);
     if (!patient) throw new Error('Patient not found');
+    if (password) patient.reset_requested = false;
     Object.assign(patient, input, username ? { username, user_id: patient.user_id ?? 100 + id } : {});
   },
 

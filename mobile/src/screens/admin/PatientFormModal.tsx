@@ -1,11 +1,10 @@
-import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { api } from '../../api';
 import { getErrorMessage } from '../../api/client';
-import { Banner, Button, Field, IconButton, Segmented } from '../../components/ui';
+import { FormModal } from '../../components/FormPage';
+import { Banner, Button, Field, Segmented } from '../../components/ui';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import type { Patient, PatientInput } from '../../types';
 
@@ -22,7 +21,6 @@ export function PatientFormModal({ patient, onClose, onSaved }: {
   patient: Patient | null; onClose: () => void; onSaved: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const [name, setName] = useState(patient?.name ?? '');
   const [age, setAge] = useState(patient ? String(patient.age) : '');
   const [gender, setGender] = useState(patient?.gender ?? '');
@@ -77,62 +75,50 @@ export function PatientFormModal({ patient, onClose, onSaved }: {
   };
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-          <Text accessibilityRole="header" style={styles.title}>{patient ? 'Edit patient' : 'New patient'}</Text>
-          <IconButton icon={X} label="Close" onPress={onClose} />
+    <FormModal title={patient ? 'Edit patient' : 'New patient'} onClose={onClose}>
+      <Field label="Full name" value={name} onChangeText={setName} error={errors.name} maxLength={100} />
+      <Field label="Age" value={age} onChangeText={setAge} error={errors.age} keyboardType="number-pad" maxLength={3} />
+      <Text style={styles.label}>Gender</Text>
+      <View style={styles.gender}>
+        <Segmented
+          options={GENDERS}
+          value={GENDERS.find((g) => g.value === gender)?.value ?? null}
+          onChange={setGender}
+        />
+      </View>
+      <View style={styles.row}>
+        <View style={styles.half}>
+          <Field label="Height (cm)" value={height} onChangeText={setHeight} error={errors.height} keyboardType="decimal-pad" />
         </View>
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Field label="Full name" value={name} onChangeText={setName} error={errors.name} maxLength={100} />
-          <Field label="Age" value={age} onChangeText={setAge} error={errors.age} keyboardType="number-pad" maxLength={3} />
-          <Text style={styles.label}>Gender</Text>
-          <View style={styles.gender}>
-            <Segmented
-              options={GENDERS}
-              value={GENDERS.find((g) => g.value === gender)?.value ?? null}
-              onChange={setGender}
-            />
-          </View>
-          <View style={styles.row}>
-            <View style={styles.half}>
-              <Field label="Height (cm)" value={height} onChangeText={setHeight} error={errors.height} keyboardType="decimal-pad" />
-            </View>
-            <View style={styles.half}>
-              <Field label="Weight (kg)" value={weight} onChangeText={setWeight} error={errors.weight} keyboardType="decimal-pad" />
-            </View>
-          </View>
-          <Field
-            label="Username" value={username} onChangeText={setUsername} error={errors.username}
-            autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={150}
-          />
-          <Field
-            label={hasAccount ? 'New password (leave blank to keep)' : 'Password'}
-            value={password} onChangeText={setPassword} error={errors.password}
-            secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword"
-          />
-          {submitError && <Banner message={submitError} />}
-          <Button
-            title={patient ? 'Save changes' : 'Create patient'} loading={saving} style={styles.save}
-            onPress={() => void save()}
-          />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
+        <View style={styles.half}>
+          <Field label="Weight (kg)" value={weight} onChangeText={setWeight} error={errors.weight} keyboardType="decimal-pad" />
+        </View>
+      </View>
+      <Field
+        label="Username" value={username} onChangeText={setUsername} error={errors.username}
+        autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={150}
+      />
+      <Field
+        label={hasAccount ? 'New password (leave blank to keep)' : 'Password'}
+        value={password} onChangeText={setPassword} error={errors.password}
+        secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword"
+      />
+      {patient?.reset_requested && (
+        <Banner
+          tone="gold"
+          message="This patient forgot their password. Confirm it is really them, then set a new one above."
+        />
+      )}
+      {submitError && <Banner message={submitError} />}
+      <Button
+        title={patient ? 'Save changes' : 'Create patient'} loading={saving} style={styles.save}
+        onPress={() => void save()}
+      />
+    </FormModal>
   );
 }
 
 const createStyles = (c: Colors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16,
-    paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: c.border,
-  },
-  title: { color: c.text, fontSize: 20, fontWeight: '800' },
-  content: { padding: 16 },
   label: { color: c.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
   gender: { marginBottom: 14 },
   row: { flexDirection: 'row', gap: 12 },

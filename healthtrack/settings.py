@@ -11,8 +11,11 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 import os
+import socket
 from datetime import timedelta
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,12 +33,35 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
 
-# Comma-separated extra hosts, e.g. this computer's LAN IP so a phone can connect.
+if not DEBUG and 'DJANGO_SECRET_KEY' not in os.environ:
+    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY when DJANGO_DEBUG is off.')
+
+
+def lan_addresses():
+    """This computer's own addresses, so a phone on the same Wi-Fi can connect."""
+    addresses = set()
+    try:
+        addresses.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    try:
+        # Selects the outgoing network interface; a UDP connect sends nothing.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(('10.255.255.255', 1))
+            addresses.add(probe.getsockname()[0])
+    except OSError:
+        pass
+    return sorted(addresses)
+
+
+# DJANGO_ALLOWED_HOSTS adds more, comma-separated (e.g. a domain name).
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]'] + [
     host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if host.strip()
 ]
+if DEBUG:
+    ALLOWED_HOSTS += lan_addresses()
 
 
 # Application definition
@@ -158,9 +184,16 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
     ],
+    # Per client address; only views that set throttle_scope are limited.
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '10/min',
+        'forgot_password': '5/hour',
+    },
 }
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    # Changing a password signs out every device that used the old one.
+    'CHECK_REVOKE_TOKEN': True,
 }

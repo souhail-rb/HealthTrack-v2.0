@@ -7,9 +7,9 @@ from django.db.models import Avg, Count
 from django.utils import timezone
 
 from ..models import Exercise, Patient
-from .program import PROGRAM
 
 ACTIVITY_NAMES = dict(Exercise.ACTIVITY_CHOICES)
+PROGRAM_FIELDS = ('activity_type', 'difficulty', 'estimated_minutes', 'sets', 'target_reps')
 
 
 def request_timezone(request):
@@ -65,9 +65,10 @@ def active_days(sessions, tz):
     return {local_date(s, tz) for s in sessions if s.reps_count > 0}
 
 
-def program_for_day(todays_sessions):
+def program_for_day(patient, todays_sessions):
     items = []
-    for item in PROGRAM:
+    for assignment in patient.assignments.filter(is_active=True):
+        item = {field: getattr(assignment, field) for field in PROGRAM_FIELDS}
         sessions = [s for s in todays_sessions if s.activity_type == item['activity_type']]
         completed_sets = sum(1 for s in sessions if s.is_completed)
         open_session = next((s for s in sessions if not s.is_completed), None)
@@ -88,6 +89,51 @@ def program_for_day(todays_sessions):
     return items
 
 
+def program_start(patient, sessions, tz):
+    """Day 1 of recovery: account creation or first session, whichever came first."""
+    days = [local_date(s, tz) for s in sessions]
+    if patient.user:
+        days.append(patient.user.date_joined.astimezone(tz).date())
+    return min(days, default=timezone.now().astimezone(tz).date())
+
+
+def recovery_week(day, started):
+    return max((day - started).days, 0) // 7 + 1
+
+
+def build_metrics(patient, tz):
+    """Latest and first value of each measurement; null when it was never recorded."""
+    measurements = list(patient.measurements.order_by('recorded_at', 'id'))
+    metrics = {}
+    for field in ('grip_strength', 'range_of_motion', 'pain_level'):
+        recorded = [m for m in measurements if getattr(m, field) is not None]
+        metrics[field] = {
+            'value': float(getattr(recorded[-1], field)),
+            'baseline': float(getattr(recorded[0], field)),
+            'count': len(recorded),
+            'date': recorded[-1].recorded_at.astimezone(tz).date().isoformat(),
+        } if recorded else None
+    return metrics
+
+
+def note_data(note, tz):
+    author = note.author and (note.author.get_full_name() or note.author.username)
+    return {'id': note.id, 'text': note.text, 'author': author or 'Physician',
+            'date': note.created_at.astimezone(tz).date().isoformat()}
+
+
+def best_grip_gain(patient, window=timedelta(weeks=4)):
+    """Largest grip improvement in % between two measurements at most four weeks apart."""
+    rows = list(patient.measurements.filter(grip_strength__gt=0).order_by('recorded_at', 'id')
+                .values_list('recorded_at', 'grip_strength'))
+    gains = [
+        100 * (later - earlier) / earlier
+        for i, (start, earlier) in enumerate(rows)
+        for end, later in rows[i + 1:] if end - start <= window
+    ]
+    return max(int(max(gains, default=0)), 0)
+
+
 def build_overview(patient, tz):
     now = timezone.now().astimezone(tz)
     today = now.date()
@@ -95,9 +141,7 @@ def build_overview(patient, tz):
     days = sessions_by_day(sessions, tz)
     active = active_days(sessions, tz)
 
-    started = patient.user.date_joined.astimezone(tz).date()
-    if sessions:
-        started = min(started, local_date(sessions[-1], tz))
+    started = program_start(patient, sessions, tz)
 
     calendar = []
     for day in sorted(d for d in days if (d.year, d.month) == (today.year, today.month)):
@@ -109,21 +153,18 @@ def build_overview(patient, tz):
     return {
         'patient': {'id': patient.id, 'name': patient.name},
         'date': today.isoformat(),
-        'recovery_week': max((today - started).days, 0) // 7 + 1,
+        'recovery_week': recovery_week(today, started),
+        'program_weeks': patient.program_weeks,
         'kpis': {
             'sessions_done': sum(1 for s in sessions if s.is_completed),
             'current_streak': current_streak(active, today),
             'avg_completion': round(100 * sum(ratios) / len(ratios)) if ratios else 0,
             'total_reps': sum(s.reps_count for s in sessions),
         },
-        'todays_exercises': program_for_day(days.get(today, [])),
+        'todays_exercises': program_for_day(patient, days.get(today, [])),
         'calendar': calendar,
-        'physician_notes': [
-            {'id': s.id, 'text': s.notes, 'date': local_date(s, tz).isoformat()}
-            for s in sessions if s.notes and s.notes.strip()
-        ][:3],
-        # Nothing records these yet; null means "no measurement", never zero.
-        'metrics': {'grip_strength': None, 'range_of_motion': None, 'pain_level': None},
+        'physician_notes': [note_data(n, tz) for n in patient.physician_notes.select_related('author')[:3]],
+        'metrics': build_metrics(patient, tz),
     }
 
 
@@ -142,8 +183,13 @@ def build_badges(patient, tz):
         elapsed = (timezone.now().astimezone(tz).date() - first).days + 1
         first_week_days = min(elapsed, 7)
 
-    # (id, name, emoji, description, current value, goal). A value of None means
-    # the app does not record the data that badge needs, so it cannot be earned yet.
+    started = program_start(patient, sessions, tz)
+    weeks = {recovery_week(local_date(s, tz), started) for s in completed}
+    pain_days = {
+        m.recorded_at.astimezone(tz).date() for m in patient.measurements.filter(pain_level__isnull=False)
+    }
+
+    # (id, name, emoji, description, current value, goal)
     rows = [
         ('on_fire', 'On Fire', '🔥', '7-day streak', streak, 7),
         ('consistent', 'Consistent', '⚡', '30 sessions done', len(completed), 30),
@@ -151,21 +197,21 @@ def build_badges(patient, tz):
         ('grip_master', 'Grip Master', '💪', '500 grip reps', grip_reps, 500),
         ('perfectionist', 'Perfectionist', '🎯', '100% on 5 days', len(perfect_days), 5),
         ('early_bird', 'Early Bird', '🌅', '10 morning sessions', sum(1 for h in hours if 4 <= h < 12), 10),
-        ('improver', 'Improver', '📈', '+10% grip in 4 weeks', None, 10),
+        ('improver', 'Improver', '📈', '+10% grip in 4 weeks', best_grip_gain(patient), 10),
         ('champion', 'Champion', '🏆', 'Complete 100 sessions', len(completed), 100),
         ('diamond', 'Diamond', '💎', '30-day streak', streak, 30),
-        ('rocket', 'Rocket', '🚀', 'Finish program', None, 1),
-        ('mindful', 'Mindful', '🧠', 'Log pain 14 days', None, 14),
-        ('sharer', 'Sharer', '🤝', 'Share 5 reports', None, 5),
+        ('rocket', 'Rocket', '🚀', f'Train in {patient.program_weeks} program weeks', len(weeks), patient.program_weeks),
+        ('mindful', 'Mindful', '🧠', 'Log pain 14 days', len(pain_days), 14),
+        ('sharer', 'Sharer', '🤝', 'Share 5 reports', patient.report_shares.count(), 5),
         ('night_owl', 'Night Owl', '🌙', '10 evening sessions', sum(1 for h in hours if h >= 18), 10),
         ('all_star', 'All-Star', '⭐', 'Perfect week', longest_run(perfect_days), 7),
-        ('graduate', 'Graduate', '🎓', 'Level up 3 exercises', None, 3),
+        ('graduate', 'Graduate', '🎓', 'Level up 3 exercises', patient.assignments.filter(level_ups__gt=0).count(), 3),
     ]
     badges = [
         {
             'id': id_, 'name': name, 'emoji': emoji, 'description': description,
-            'earned': value is not None and value >= goal,
-            'progress': min(value or 0, goal), 'goal': goal, 'available': value is not None,
+            'earned': value >= goal,
+            'progress': min(value, goal), 'goal': goal,
         }
         for id_, name, emoji, description, value, goal in rows
     ]

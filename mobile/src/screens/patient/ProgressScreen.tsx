@@ -1,13 +1,17 @@
+import { Share2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '../../api';
+import { getErrorMessage } from '../../api/client';
 import { WeeklyBarChart, TrendLineChart } from '../../components/charts';
+import { MetricCards } from '../../components/MetricCards';
 import { Screen } from '../../components/Screen';
-import { Card, ProgressBar, SectionTitle, Segmented, type Tone } from '../../components/ui';
+import { Button, Card, SectionTitle, Segmented } from '../../components/ui';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import { useQuery } from '../../hooks/useQuery';
 import { weeklyProgress, type Timeframe } from '../../utils/progress';
+import { buildReport } from '../../utils/report';
 
 const TIMEFRAMES = [
   { value: '4', label: '4 Weeks' },
@@ -20,25 +24,32 @@ const fetchProgress = async () => {
   return { overview, history };
 };
 
-const signed = (value: number, unit: string) => `${value > 0 ? '+' : ''}${value}${unit}`;
-
 export function ProgressScreen() {
   const styles = useThemedStyles(createStyles);
   const [timeframe, setTimeframe] = useState<Timeframe>('4');
   const { data, error, refreshing, refresh } = useQuery(fetchProgress);
   const charts = useMemo(() => data && weeklyProgress(data.history, timeframe), [data, timeframe]);
-  const metrics = data?.overview.metrics;
+
+  const share = async () => {
+    if (!data) return;
+    try {
+      const result = await Share.share({ message: buildReport(data.overview, data.history) });
+      if (result.action === Share.sharedAction) await api.reportShared(); // counts towards a badge
+    } catch (e) {
+      Alert.alert('Could not share the report', getErrorMessage(e));
+    }
+  };
 
   return (
     <Screen
       title="My Progress"
-      subtitle={data ? `Week ${data.overview.recovery_week} of recovery` : undefined}
+      subtitle={data ? `Week ${data.overview.recovery_week} of ${data.overview.program_weeks}` : undefined}
       loaded={!!data}
       error={error}
       refreshing={refreshing}
       onRefresh={refresh}
     >
-      {charts && metrics && (
+      {data && charts && (
         <>
           <Segmented options={TIMEFRAMES} value={timeframe} onChange={setTimeframe} />
           <Card>
@@ -55,50 +66,15 @@ export function ProgressScreen() {
           </Card>
           <View>
             <SectionTitle>Strength Metrics</SectionTitle>
-            <View style={styles.metrics}>
-              <Metric
-                label="Grip Strength" tone="accent" caption="vs. baseline" value={metrics.grip_strength} max={25}
-                format={(v) => signed(v, '%')}
-              />
-              <Metric
-                label="Range of Motion" tone="indigo" caption="flexion improvement" value={metrics.range_of_motion}
-                max={30} format={(v) => signed(v, '°')}
-              />
-              <Metric
-                label="Pain Level" tone="warn" caption="0 is no pain" value={metrics.pain_level} max={10}
-                format={(v) => `${v}/10`}
-              />
-            </View>
+            <MetricCards metrics={data.overview.metrics} />
           </View>
+          <Button title="Share progress report" icon={Share2} variant="secondary" onPress={() => void share()} />
         </>
       )}
     </Screen>
   );
 }
 
-function Metric({ label, value, max, format, caption, tone }: {
-  label: string; value: number | null; max: number; format: (value: number) => string; caption: string; tone: Tone;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <Card style={styles.metric}>
-      <View style={styles.metricRow}>
-        <View>
-          <Text style={styles.metricLabel}>{label}</Text>
-          <Text style={styles.caption}>{value === null ? 'Not measured yet' : caption}</Text>
-        </View>
-        <Text style={styles.metricValue}>{value === null ? '–' : format(value)}</Text>
-      </View>
-      {value !== null && <ProgressBar value={value / max} tone={tone} />}
-    </Card>
-  );
-}
-
 const createStyles = (c: Colors) => StyleSheet.create({
-  metrics: { gap: 12 },
-  metric: { gap: 12 },
-  metricRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  metricLabel: { color: c.text, fontSize: 15, fontWeight: '700' },
-  metricValue: { color: c.text, fontSize: 26, fontWeight: '800' },
   caption: { color: c.textMuted, fontSize: 13, marginTop: 2 },
 });

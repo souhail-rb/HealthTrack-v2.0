@@ -11,6 +11,7 @@ interface AuthValue {
   loading: boolean;
   signIn: (username: string, password: string, role: LoginRole) => Promise<void>;
   signOut: () => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -42,7 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(account);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, signIn, signOut }), [user, loading, signIn, signOut]);
+  const changePassword = useCallback(async (current: string, next: string) => {
+    await saveTokens(await api.changePassword(current, next));
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, loading, signIn, signOut, changePassword }),
+    [user, loading, signIn, signOut, changePassword],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

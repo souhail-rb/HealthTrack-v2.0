@@ -17,8 +17,11 @@ export type AdminTabsParamList = {
 
 export type RootStackParamList = {
   Login: undefined;
+  ForgotPassword: { username: string };
+  Account: undefined;
   PatientTabs: NavigatorScreenParams<PatientTabsParamList> | undefined;
   Tracking: { exercise: ProgramExercise };
+  PatientDetail: { patientId: number; name: string };
   AdminTabs: NavigatorScreenParams<AdminTabsParamList> | undefined;
 };
 

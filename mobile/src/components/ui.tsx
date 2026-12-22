@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
@@ -157,6 +157,20 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   );
 }
 
+export function Stepper({ label, value, min, max, onChange }: {
+  label: string; value: number; min: number; max: number; onChange: (value: number) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.stepper}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <IconButton icon={Minus} label={`Decrease ${label}`} onPress={() => onChange(Math.max(min, value - 1))} />
+      <Text accessibilityLiveRegion="polite" style={styles.stepperValue}>{value}</Text>
+      <IconButton icon={Plus} label={`Increase ${label}`} onPress={() => onChange(Math.min(max, value + 1))} />
+    </View>
+  );
+}
+
 export function Banner({ message, tone = 'danger' }: { message: string; tone?: Tone }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -199,6 +213,11 @@ const createStyles = (c: Colors) => StyleSheet.create({
   segmentSelected: { backgroundColor: c.accent },
   segmentText: { color: c.textMuted, fontSize: 14, fontWeight: '600' },
   segmentTextSelected: { color: c.onAccent },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepperLabel: { flex: 1, color: c.textMuted, fontSize: 14, fontWeight: '600' },
+  stepperValue: {
+    minWidth: 38, color: c.text, fontSize: 17, fontWeight: '700', textAlign: 'center', fontVariant: ['tabular-nums'],
+  },
   banner: { borderRadius: 10, padding: 12 },
   bannerText: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
 });

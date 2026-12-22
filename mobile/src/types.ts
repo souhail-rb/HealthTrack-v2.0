@@ -50,10 +50,36 @@ export interface CalendarDay {
   status: 'done' | 'partial';
 }
 
+export interface PhysicianNote {
+  id: number;
+  text: string;
+  author: string;
+  date: string;
+}
+
+/** Latest and first recorded value of one measurement. */
+export interface Metric {
+  value: number;
+  baseline: number;
+  count: number;
+  date: string;
+}
+
+/** null = never measured. */
+export interface Metrics {
+  /** kg */
+  grip_strength: Metric | null;
+  /** degrees */
+  range_of_motion: Metric | null;
+  /** 0 to 10 */
+  pain_level: Metric | null;
+}
+
 export interface Overview {
   patient: { id: number; name: string };
   date: string;
   recovery_week: number;
+  program_weeks: number;
   kpis: {
     sessions_done: number;
     current_streak: number;
@@ -62,13 +88,8 @@ export interface Overview {
   };
   todays_exercises: ProgramExercise[];
   calendar: CalendarDay[];
-  physician_notes: { id: number; text: string; date: string }[];
-  /** null = never measured. */
-  metrics: {
-    grip_strength: number | null;
-    range_of_motion: number | null;
-    pain_level: number | null;
-  };
+  physician_notes: PhysicianNote[];
+  metrics: Metrics;
 }
 
 export interface Badge {
@@ -79,8 +100,6 @@ export interface Badge {
   earned: boolean;
   progress: number;
   goal: number;
-  /** false when the data this badge depends on is not recorded yet. */
-  available: boolean;
 }
 
 export interface BadgesResponse {
@@ -117,6 +136,40 @@ export interface Patient {
   /** cm / kg. Django serialises decimals as strings. */
   height: string;
   weight: string;
+  /** The patient used "Forgot password" and is waiting for a new one. */
+  reset_requested: boolean;
+}
+
+export interface Measurement {
+  id: number;
+  recorded_at: string;
+  pain_level: number | null;
+  grip_strength: string | null;
+  range_of_motion: number | null;
+}
+
+export type MeasurementInput = Partial<{
+  pain_level: number;
+  grip_strength: string;
+  range_of_motion: number;
+}>;
+
+export type Assignment = Pick<
+  ProgramExercise, 'activity_type' | 'difficulty' | 'estimated_minutes' | 'sets' | 'target_reps'
+>;
+
+export interface Program {
+  program_weeks: number;
+  exercises: Assignment[];
+}
+
+export interface PatientSummary {
+  patient: Patient;
+  overview: Overview;
+  /** The ten most recent. */
+  sessions: ExerciseSession[];
+  notes: PhysicianNote[];
+  measurements: Measurement[];
 }
 
 export interface PatientInput {

@@ -2,37 +2,42 @@
 
 React Native app (Expo SDK 58, TypeScript) for patients and physicians. Runs in Expo Go.
 
-## Try it with demo data
+## Run it
 
-```bash
-npm install
-npx expo start
-```
+You need Django and Expo running on the same computer, and a phone with Expo Go on the same Wi-Fi.
 
-Scan the QR code with Expo Go (phone and computer on the same Wi-Fi). Without a `.env` file the
-app uses built-in demo data; the login screen has a link that fills in a demo account.
-
-## Use the Django server
-
-1. In the repo root, install the requirements, migrate, and start Django on your LAN address
-   (replace `192.168.1.10` with your computer's IP):
+1. In the repo root, with MySQL running, install, migrate and start Django:
 
    ```bash
    pip install -r requirements.txt
    python manage.py migrate
-   DJANGO_ALLOWED_HOSTS=192.168.1.10 python manage.py runserver 0.0.0.0:8000
+   python manage.py runserver 0.0.0.0:8000
    ```
 
-   In Windows PowerShell, run `$env:DJANGO_ALLOWED_HOSTS="192.168.1.10"` first, then `python manage.py runserver 0.0.0.0:8000`.
+   Create the first physician account once with `python manage.py createsuperuser`.
 
-2. In `mobile/`, copy `.env.example` to `.env`, set `EXPO_PUBLIC_USE_MOCK_API=false` and
-   `EXPO_PUBLIC_API_URL=http://192.168.1.10:8000`, then restart with a clean cache:
+2. In `mobile/`, start the app and scan the QR code with Expo Go:
 
    ```bash
-   npx expo start -c
+   npm install
+   npx expo start
    ```
 
-A patient login needs a linked patient profile; create both on the physician's Patients tab.
+The app finds Django by itself on the computer running Expo. The Account screen shows the address in
+use. For a server elsewhere, set `EXPO_PUBLIC_API_URL` (see `.env.example`).
+
+Sign in on the Physician tab and add patients under Patients. Open a patient to set their exercise
+program, write notes and record measurements.
+
+## Demo data
+
+To run without a server, copy `.env.example` to `.env`, set `EXPO_PUBLIC_USE_MOCK_API=true`, and
+restart with `npx expo start -c`. The login screen then has a link that fills in a demo account.
+
+## Putting the server online
+
+Set `DJANGO_DEBUG=false`, `DJANGO_SECRET_KEY` (a long random value) and `DJANGO_ALLOWED_HOSTS`, serve
+it over HTTPS, and do not use `runserver` or a MySQL root account without a password.
 
 ## How hand tracking works
 

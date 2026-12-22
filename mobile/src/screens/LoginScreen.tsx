@@ -1,3 +1,4 @@
+import { useNavigation } from '@react-navigation/native';
 import { Building2, Hand } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -23,6 +24,7 @@ export function LoginScreen() {
   const { colors } = useTheme();
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const [role, setRole] = useState<LoginRole>('patient');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -98,7 +100,7 @@ export function LoginScreen() {
               accessibilityRole="link"
               hitSlop={10}
               style={styles.forgot}
-              onPress={() => Alert.alert('Forgot password', 'Ask your clinic to set a new password for your account.')}
+              onPress={() => navigation.navigate('ForgotPassword', { username: username.trim() })}
             >
               <Text style={styles.link}>Forgot password?</Text>
             </Pressable>
@@ -112,7 +114,7 @@ export function LoginScreen() {
             title="Hospital SSO"
             icon={Building2}
             variant="secondary"
-            onPress={() => Alert.alert('Hospital SSO', 'Single sign-on is not available yet. Use your username and password.')}
+            onPress={() => Alert.alert('Hospital SSO', 'Your hospital has not connected single sign-on to HealthTrack. Use your username and password.')}
           />
         </Card>
 

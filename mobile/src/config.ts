@@ -1,7 +1,17 @@
-const url = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
-const mock = process.env.EXPO_PUBLIC_USE_MOCK_API?.trim().toLowerCase();
+import Constants from 'expo-constants';
 
-export const API_URL = url || 'http://localhost:8000';
+const DJANGO_PORT = 8000;
 
-/** Demo data instead of the Django server. On by default until an API URL is configured. */
-export const USE_MOCK_API = mock ? mock === 'true' : !url;
+/** The computer running `npx expo start`, which normally runs Django too. */
+function developmentServer(): string {
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  return `http://${host || 'localhost'}:${DJANGO_PORT}`;
+}
+
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+
+/** EXPO_PUBLIC_API_URL if set, otherwise found automatically during development. */
+export const API_URL = configuredUrl || developmentServer();
+
+/** Built-in demo data instead of the Django server. Only when explicitly switched on. */
+export const USE_MOCK_API = process.env.EXPO_PUBLIC_USE_MOCK_API?.trim().toLowerCase() === 'true';

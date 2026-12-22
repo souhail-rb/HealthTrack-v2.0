@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../api';
 import { ExerciseCard } from '../../components/ExerciseCard';
 import { KpiGrid } from '../../components/KpiGrid';
+import { PainCard } from '../../components/PainCard';
 import { Screen } from '../../components/Screen';
 import { StreakCalendar } from '../../components/StreakCalendar';
 import { Card, SectionTitle } from '../../components/ui';
@@ -27,7 +28,7 @@ export function OverviewScreen() {
   return (
     <Screen
       title={data ? `${greeting()}, ${data.patient.name.split(' ')[0]}` : greeting()}
-      subtitle={data ? `${today} · Week ${data.recovery_week} of recovery` : today}
+      subtitle={data ? `${today} · Week ${data.recovery_week} of ${data.program_weeks}` : today}
       loaded={!!data}
       error={error}
       refreshing={refreshing}
@@ -44,6 +45,8 @@ export function OverviewScreen() {
             ]}
           />
 
+          <PainCard metric={data.metrics.pain_level} today={data.date} onLogged={refresh} />
+
           <View>
             <SectionTitle
               action={
@@ -59,6 +62,9 @@ export function OverviewScreen() {
               {"Today's Exercises"}
             </SectionTitle>
             <View style={styles.list}>
+              {data.todays_exercises.length === 0 && (
+                <Card><Text style={styles.note}>Your physician has not assigned any exercises yet.</Text></Card>
+              )}
               {data.todays_exercises.map((exercise) => (
                 <ExerciseCard
                   key={exercise.activity_type}
@@ -85,7 +91,7 @@ export function OverviewScreen() {
                 {data.physician_notes.map((note) => (
                   <View key={note.id}>
                     <Text style={styles.note}>{note.text}</Text>
-                    <Text style={styles.noteDate}>{formatShortDate(parseDay(note.date))}</Text>
+                    <Text style={styles.noteDate}>{note.author} · {formatShortDate(parseDay(note.date))}</Text>
                   </View>
                 ))}
               </View>

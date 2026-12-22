@@ -404,11 +404,16 @@
         const url = id ? `/api/admin/patients/${id}/` : '/api/admin/patients/';
 
         try {
-            await fetch(url, {
+            const res = await fetch(url, {
                 method: method,
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
                 body: JSON.stringify(payload)
             });
+            if (!res.ok) {
+                const errors = await res.json();
+                alert(Object.entries(errors).map(([field, text]) => `${field}: ${text}`).join('\n'));
+                return;
+            }
             resetForm();
             fetchPatients();
             fetchStats(); 

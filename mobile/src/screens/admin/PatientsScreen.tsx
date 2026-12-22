@@ -1,30 +1,33 @@
-import { Pencil, Trash2, UserPlus } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { ChevronRight, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '../../api';
-import { getErrorMessage } from '../../api/client';
 import { LoadState, ScreenHeader } from '../../components/Screen';
-import { Button, Card, IconButton } from '../../components/ui';
+import { Button, Card, Pill } from '../../components/ui';
 import { useTheme, useThemedStyles, type Colors } from '../../context/ThemeContext';
 import { useQuery } from '../../hooks/useQuery';
 import type { Patient } from '../../types';
+import { describePatient } from '../../utils/patients';
 import { PatientFormModal } from './PatientFormModal';
 
-function PatientRow({ patient, onEdit, onDelete }: { patient: Patient; onEdit: () => void; onDelete: () => void }) {
+function PatientRow({ patient, onPress }: { patient: Patient; onPress: () => void }) {
   const styles = useThemedStyles(createStyles);
-  const profile = [`${patient.age} yrs`, patient.gender, `${Number(patient.height)} cm`, `${Number(patient.weight)} kg`];
+  const { colors } = useTheme();
   return (
-    <Card style={styles.row}>
-      <View style={styles.rowText}>
-        <Text style={styles.name}>{patient.name}</Text>
-        <Text style={styles.meta}>{profile.filter(Boolean).join(' · ')}</Text>
-        <Text style={styles.meta}>{patient.username ? `@${patient.username}` : 'No login account'}</Text>
-      </View>
-      <IconButton icon={Pencil} label={`Edit ${patient.name}`} tone="accent" onPress={onEdit} />
-      <IconButton icon={Trash2} label={`Delete ${patient.name}`} tone="danger" onPress={onDelete} />
-    </Card>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${patient.name}`} onPress={onPress}>
+      <Card style={styles.row}>
+        <View style={styles.rowText}>
+          <Text style={styles.name}>{patient.name}</Text>
+          <Text style={styles.meta}>{describePatient(patient)}</Text>
+          <Text style={styles.meta}>{patient.username ? `@${patient.username}` : 'No login account'}</Text>
+          {patient.reset_requested && <Pill label="Needs a new password" tone="gold" />}
+        </View>
+        <ChevronRight size={20} color={colors.textMuted} />
+      </Card>
+    </Pressable>
   );
 }
 
@@ -34,26 +37,11 @@ export function PatientsScreen() {
   const { top } = useSafeAreaInsets();
   const { data, error, refreshing, refresh } = useQuery(api.patients);
   const [search, setSearch] = useState('');
-  // undefined = form closed, null = new patient
-  const [editing, setEditing] = useState<Patient | null | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
+  const navigation = useNavigation();
 
   const query = search.trim().toLowerCase();
   const visible = (data ?? []).filter((p) => `${p.name} ${p.username ?? ''}`.toLowerCase().includes(query));
-
-  const remove = async (patient: Patient) => {
-    try {
-      await api.deletePatient(patient.id);
-    } catch (e) {
-      Alert.alert('Could not delete patient', getErrorMessage(e));
-    }
-    await refresh();
-  };
-
-  const confirmDelete = (patient: Patient) =>
-    Alert.alert(`Delete ${patient.name}?`, 'Their profile and login account are removed permanently.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void remove(patient) },
-    ]);
 
   return (
     <View style={styles.screen}>
@@ -63,7 +51,10 @@ export function PatientsScreen() {
         keyExtractor={(patient) => String(patient.id)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <PatientRow patient={item} onEdit={() => setEditing(item)} onDelete={() => confirmDelete(item)} />
+          <PatientRow
+            patient={item}
+            onPress={() => navigation.navigate('PatientDetail', { patientId: item.id, name: item.name })}
+          />
         )}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
         ListHeaderComponent={
@@ -80,7 +71,7 @@ export function PatientsScreen() {
               clearButtonMode="while-editing"
               style={styles.search}
             />
-            <Button title="Add patient" icon={UserPlus} onPress={() => setEditing(null)} />
+            <Button title="Add patient" icon={UserPlus} onPress={() => setAdding(true)} />
             <LoadState loaded={!!data} error={error} onRetry={refresh} />
           </View>
         }
@@ -88,13 +79,12 @@ export function PatientsScreen() {
           data ? <Text style={styles.empty}>{query ? 'No patients match your search.' : 'No patients yet.'}</Text> : undefined
         }
       />
-      {editing !== undefined && (
+      {adding && (
         <PatientFormModal
-          key={editing?.id ?? 'new'}
-          patient={editing}
-          onClose={() => setEditing(undefined)}
+          patient={null}
+          onClose={() => setAdding(false)}
           onSaved={() => {
-            setEditing(undefined);
+            setAdding(false);
             void refresh();
           }}
         />

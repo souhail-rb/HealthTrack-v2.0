@@ -6,13 +6,14 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .api import services
 from .camera import FrameTracker
-from .models import Exercise, Patient
+from .models import Exercise, Measurement, Patient
 
 UTC = dt_timezone.utc
 
@@ -41,6 +42,7 @@ def fist(is_closed):
 
 class ApiTestCase(TestCase):
     def setUp(self):
+        cache.clear()  # login throttling
         self.patient = make_patient()
         self.staff = User.objects.create_user('doc', password='pw-12345', is_staff=True)
 
@@ -159,7 +161,8 @@ class ExerciseTests(ApiTestCase):
 class StatsTests(ApiTestCase):
     def test_overview(self):
         now = timezone.now()
-        add_session(self.patient, now, reps=5, notes='Keep your wrist straight.')
+        add_session(self.patient, now, reps=5, notes='')
+        self.patient.physician_notes.create(author=self.staff, text='Keep your wrist straight.')
         for days_ago in (1, 2, 4):
             add_session(self.patient, now - timedelta(days=days_ago))
         data = self.client_for('sara').get('/api/patient/overview/').data
@@ -167,6 +170,7 @@ class StatsTests(ApiTestCase):
                                         'avg_completion': 88, 'total_reps': 35})
         self.assertEqual(data['recovery_week'], 1)
         self.assertEqual(data['physician_notes'][0]['text'], 'Keep your wrist straight.')
+        self.assertEqual(data['physician_notes'][0]['author'], 'doc')
         first = data['todays_exercises'][0]
         self.assertEqual((first['status'], first['completed_sets'], first['progress']), ('in_progress', 0, 0.167))
         self.assertEqual(data['calendar'][-1]['status'], 'partial')
@@ -193,6 +197,8 @@ class StatsTests(ApiTestCase):
             add_session(self.patient, base + timedelta(days=n), reps=50, target=50)
         data = self.client_for('sara').get('/api/patient/badges/').data
         self.assertEqual(data['total'], 15)
+        progress = {b['id']: (b['progress'], b['goal']) for b in data['badges']}
+        self.assertEqual(progress['rocket'], (2, 12))
         earned = {b['id'] for b in data['badges'] if b['earned']}
         self.assertEqual(earned, {'on_fire', 'first_week', 'grip_master', 'perfectionist', 'early_bird', 'all_star'})
 
@@ -247,6 +253,130 @@ class AdminPatientTests(ApiTestCase):
         token = web.cookies['csrftoken'].value
         self.assertEqual(web.put(url, **body, HTTP_X_CSRFTOKEN=token).status_code, 200)
         self.assertEqual(web.delete(url, HTTP_X_CSRFTOKEN=token).status_code, 200)
+
+
+class AccountTests(ApiTestCase):
+    def test_change_password_revokes_old_tokens(self):
+        old = self.login('sara', 'patient').data
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION='Bearer ' + old['access'])
+        url = '/api/auth/change-password/'
+        wrong = api.post(url, {'current_password': 'x', 'new_password': 'better-pw-77'}, format='json')
+        weak = api.post(url, {'current_password': 'pw-12345', 'new_password': '123'}, format='json')
+        self.assertEqual((wrong.status_code, weak.status_code), (400, 400))
+
+        new = api.post(url, {'current_password': 'pw-12345', 'new_password': 'better-pw-77'}, format='json')
+        self.assertEqual(new.status_code, 200)
+        self.assertEqual(api.get('/api/patient/overview/').status_code, 401)
+        refresh = '/api/auth/refresh/'
+        self.assertEqual(api.post(refresh, {'refresh': old['refresh']}, format='json').status_code, 401)
+        self.assertEqual(APIClient().post(refresh, {'refresh': new.data['refresh']}, format='json').status_code, 200)
+        api.credentials(HTTP_AUTHORIZATION='Bearer ' + new.data['access'])
+        self.assertEqual(api.get('/api/patient/overview/').status_code, 200)
+
+    def test_deleted_user_cannot_refresh(self):
+        tokens = self.login('sara', 'patient').data
+        self.patient.user.delete()
+        response = APIClient().post('/api/auth/refresh/', {'refresh': tokens['refresh']}, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_forgot_password_reaches_the_physician(self):
+        answers = [APIClient().post('/api/auth/forgot-password/', {'username': u}, format='json')
+                   for u in ('sara', 'sara', 'nobody', 'doc')]
+        self.assertEqual({(a.status_code, a.data['message']) for a in answers}, {(200, answers[0].data['message'])})
+        api = self.client_for('doc', 'physician')
+        self.assertTrue(api.get('/api/admin/patients/').data['patients'][0]['reset_requested'])
+        api.put(f'/api/admin/patients/{self.patient.id}/', {'password': 'fresh-pw-88'}, format='json')
+        self.assertFalse(api.get('/api/admin/patients/').data['patients'][0]['reset_requested'])
+
+    def test_login_is_throttled(self):
+        codes = [self.login('sara', 'physician').status_code for _ in range(11)]
+        self.assertEqual((codes[9], codes[10]), (403, 429))
+
+
+class CarePlanTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.doc = self.client_for('doc', 'physician')
+        self.api = self.client_for('sara')
+        self.url = f'/api/admin/patients/{self.patient.id}/'
+
+    def program(self, *items, weeks=8):
+        return self.doc.put(self.url + 'program/', {'program_weeks': weeks, 'exercises': [
+            {'activity_type': a, 'difficulty': d, 'estimated_minutes': 5, 'sets': 2, 'target_reps': reps}
+            for a, d, reps in items]}, format='json')
+
+    def test_program_controls_what_the_patient_does(self):
+        self.assertEqual(self.patient.assignments.count(), 4)
+        self.assertEqual(self.program(('OPEN_CLOSE', 'Medium', 7)).status_code, 200)
+        overview = self.api.get('/api/patient/overview/').data
+        self.assertEqual(overview['program_weeks'], 8)
+        self.assertEqual([e['activity_type'] for e in overview['todays_exercises']], ['OPEN_CLOSE'])
+        start = '/api/exercises/start/'
+        self.assertEqual(self.api.post(start, {'activity_type': 'OPEN_CLOSE'}, format='json').data['target_reps'], 7)
+        self.assertEqual(self.api.post(start, {'activity_type': 'CURL'}, format='json').status_code, 400)
+
+    def test_level_ups_survive_removal(self):
+        self.program(('OPEN_CLOSE', 'Medium', 7))  # Easy -> Medium
+        self.program(('OPEN_CLOSE', 'Easy', 7), ('PINCH', 'Hard', 7))  # Medium -> Hard on a removed one
+        self.program()
+        badges = {b['id']: b for b in self.api.get('/api/patient/badges/').data['badges']}
+        self.assertEqual((badges['graduate']['progress'], badges['rocket']['goal']), (2, 8))
+
+    def test_program_validation(self):
+        self.assertEqual(self.program(('CURL', 'Easy', 5), ('CURL', 'Hard', 5)).status_code, 400)
+        self.assertEqual(self.program(('CURL', 'Easy', 0)).status_code, 400)
+        self.assertEqual(self.program(weeks=0).status_code, 400)
+
+    def test_pain_is_logged_once_a_day(self):
+        self.assertIsNone(self.api.get('/api/patient/overview/').data['metrics']['pain_level'])
+        self.api.post('/api/patient/pain/', {'pain_level': 6}, format='json')
+        metrics = self.api.post('/api/patient/pain/', {'pain_level': 4}, format='json').data
+        self.assertEqual((metrics['pain_level']['value'], metrics['pain_level']['count']), (4, 1))
+        self.assertEqual(self.api.post('/api/patient/pain/', {'pain_level': 11}, format='json').status_code, 400)
+
+    def test_measurements_and_improver_badge(self):
+        url = self.url + 'measurements/'
+        self.assertEqual(self.doc.post(url, {}, format='json').status_code, 400)
+        for grip in ('20', '18.5', '22'):
+            self.assertEqual(self.doc.post(url, {'grip_strength': grip}, format='json').status_code, 201)
+        grip = self.api.get('/api/patient/overview/').data['metrics']['grip_strength']
+        self.assertEqual((grip['baseline'], grip['value']), (20, 22))
+        self.assertEqual(services.best_grip_gain(self.patient), 18)
+        first, _, last = self.patient.measurements.order_by('id')
+        Measurement.objects.exclude(pk=last.pk).update(recorded_at=timezone.now() - timedelta(days=40))
+        self.assertEqual(services.best_grip_gain(self.patient), 0)  # too far apart
+        self.assertEqual(self.doc.delete(f'/api/admin/measurements/{first.pk}/').status_code, 200)
+
+    def test_notes_and_summary(self):
+        self.assertEqual(self.doc.post(self.url + 'notes/', {'text': ' '}, format='json').status_code, 400)
+        self.doc.post(self.url + 'notes/', {'text': 'Well done'}, format='json')
+        summary = self.doc.get(self.url + 'summary/').data
+        self.assertEqual(summary['notes'][0]['text'], 'Well done')
+        self.assertEqual(summary['overview']['program_weeks'], 12)
+        self.assertEqual(self.doc.delete(f"/api/admin/notes/{summary['notes'][0]['id']}/").status_code, 200)
+        self.assertEqual(self.api.get('/api/patient/overview/').data['physician_notes'], [])
+
+    def test_summary_without_login_account(self):
+        patient = Patient.objects.create(name='Walk-in', age=50, gender='', height=170, weight=70)
+        self.assertEqual(self.doc.get(f'/api/admin/patients/{patient.id}/summary/').status_code, 200)
+
+    def test_patients_cannot_use_physician_endpoints(self):
+        for path in ('program/', 'notes/', 'measurements/', 'summary/'):
+            self.assertEqual(self.api.generic('GET' if path == 'summary/' else 'POST', self.url + path).status_code, 403)
+
+    def test_shared_reports_count(self):
+        for _ in range(5):
+            self.assertEqual(self.api.post('/api/patient/reports/').status_code, 204)
+        badges = {b['id']: b for b in self.api.get('/api/patient/badges/').data['badges']}
+        self.assertTrue(badges['sharer']['earned'])
+
+    def test_web_sessions_belong_to_the_patient(self):
+        web = Client()
+        web.force_login(self.patient.user)
+        web.post('/interaction/', {'action': 'start', 'activity_type': 'PINCH'}, content_type='application/json')
+        session = self.api.get('/api/patient/history/').data['sessions'][0]
+        self.assertEqual((session['activity_type'], session['target_reps']), ('PINCH', 15))
 
 
 class CameraStateTests(SimpleTestCase):

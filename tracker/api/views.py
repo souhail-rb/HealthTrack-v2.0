@@ -3,34 +3,78 @@ import binascii
 
 import cv2
 import numpy as np
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from ..camera import FrameTracker
-from ..models import Patient
+from ..models import Measurement, PasswordResetRequest, Patient, PhysicianNote
 from . import services
 from .permissions import IsPatientUser, get_patient
-from .program import PROGRAM_BY_TYPE
-from .serializers import (ExerciseSerializer, FrameSerializer, LoginSerializer, PatientSerializer,
-                          RepsSerializer, StartSerializer, StopSerializer)
+from .serializers import (ChangePasswordSerializer, ExerciseSerializer, ForgotPasswordSerializer, FrameSerializer,
+                          LoginSerializer, MeasurementSerializer, NoteSerializer, PainSerializer, PatientSerializer,
+                          ProgramSerializer, RefreshSerializer, RepsSerializer, StartSerializer, StopSerializer)
 
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
+
+
+class RefreshView(TokenRefreshView):
+    serializer_class = RefreshSerializer
+
+
+class ForgotPasswordView(APIView):
+    """Asks a physician to set a new password; the Patients screen shows the request."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'forgot_password'
+
+    def post(self, request):
+        data = ForgotPasswordSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = User.objects.filter(username=data.validated_data['username'], patient__isnull=False).first()
+        if user:
+            PasswordResetRequest.objects.get_or_create(user=user)
+        # Same answer either way, so this cannot be used to find out usernames.
+        return Response({'message': 'If this account exists, your physician has been asked to set a new password.'})
+
+
+class ChangePasswordView(APIView):
+    def post(self, request):
+        data = ChangePasswordSerializer(data=request.data, context={'request': request})
+        data.is_valid(raise_exception=True)
+        user = request.user
+        user.set_password(data.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        PasswordResetRequest.objects.filter(user=user).delete()
+        # Tokens issued for the old password stop working, so hand out new ones.
+        refresh = RefreshToken.for_user(user)
+        return Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
 
 
 # ==========================================
 # PATIENT
 # ==========================================
+
+def start_of_today(request):
+    now = timezone.now().astimezone(services.request_timezone(request))
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
 
 class PatientAPIView(APIView):
     permission_classes = [IsPatientUser]
@@ -52,6 +96,29 @@ class BadgesView(PatientAPIView):
         return Response(services.build_badges(get_patient(request), services.request_timezone(request)))
 
 
+class PainView(PatientAPIView):
+    @transaction.atomic
+    def post(self, request):
+        """Log today's pain level; logging again the same day corrects it."""
+        data = PainSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        patient = Patient.objects.select_for_update().get(pk=get_patient(request).pk)
+        today = patient.measurements.filter(
+            recorded_by=request.user, recorded_at__gte=start_of_today(request)).first()
+        if today:
+            today.pain_level = data.validated_data['pain_level']
+            today.save(update_fields=['pain_level'])
+        else:
+            patient.measurements.create(recorded_by=request.user, **data.validated_data)
+        return Response(services.build_metrics(patient, services.request_timezone(request)))
+
+
+class ReportSharedView(PatientAPIView):
+    def post(self, request):
+        get_patient(request).report_shares.create()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class StartExerciseView(PatientAPIView):
     @transaction.atomic
     def post(self, request):
@@ -62,16 +129,17 @@ class StartExerciseView(PatientAPIView):
 
         # Locking the patient stops a double tap from creating two sessions.
         patient = Patient.objects.select_for_update().get(pk=get_patient(request).pk)
-        tz = services.request_timezone(request)
-        midnight = timezone.now().astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+        assignment = patient.assignments.filter(activity_type=activity_type, is_active=True).first()
+        if assignment is None:
+            raise ValidationError({'detail': 'This exercise is no longer part of your program.'})
         unfinished = patient.exercises.filter(
-            activity_type=activity_type, is_completed=False, start_time__gte=midnight,
+            activity_type=activity_type, is_completed=False, start_time__gte=start_of_today(request),
         ).order_by('-start_time').first()
         if unfinished:
             return Response(ExerciseSerializer(unfinished).data)
 
         exercise = patient.exercises.create(
-            activity_type=activity_type, target_reps=PROGRAM_BY_TYPE[activity_type]['target_reps'],
+            activity_type=activity_type, target_reps=assignment.target_reps,
         )
         return Response(ExerciseSerializer(exercise).data, status=status.HTTP_201_CREATED)
 
@@ -165,7 +233,7 @@ class AdminStatsView(AdminAPIView):
 
 class AdminPatientListView(AdminAPIView):
     def get(self, request):
-        patients = Patient.objects.select_related('user').order_by('id')
+        patients = Patient.objects.select_related('user__password_reset_request').order_by('id')
         return Response({'patients': PatientSerializer(patients, many=True).data})
 
     def post(self, request):
@@ -178,7 +246,7 @@ class AdminPatientListView(AdminAPIView):
 
 class AdminPatientDetailView(AdminAPIView):
     def get_object(self, patient_id):
-        return get_object_or_404(Patient.objects.select_related('user'), pk=patient_id)
+        return get_object_or_404(Patient.objects.select_related('user__password_reset_request'), pk=patient_id)
 
     def get(self, request, patient_id):
         return Response({'patient': PatientSerializer(self.get_object(patient_id)).data})
@@ -197,4 +265,56 @@ class AdminPatientDetailView(AdminAPIView):
         patient.delete()
         if user:
             user.delete()
+        return Response({'message': 'Deleted successfully'})
+
+
+class AdminPatientSummaryView(AdminAPIView):
+    """Everything the physician sees about one patient."""
+
+    def get(self, request, patient_id):
+        patient = get_object_or_404(Patient.objects.select_related('user__password_reset_request'), pk=patient_id)
+        tz = services.request_timezone(request)
+        return Response({
+            'patient': PatientSerializer(patient).data,
+            'overview': services.build_overview(patient, tz),
+            'sessions': ExerciseSerializer(patient.exercises.order_by('-start_time')[:10], many=True).data,
+            'notes': [services.note_data(n, tz) for n in patient.physician_notes.select_related('author')],
+            'measurements': MeasurementSerializer(patient.measurements.all()[:20], many=True).data,
+        })
+
+
+class AdminProgramView(AdminAPIView):
+    def put(self, request, patient_id):
+        patient = get_object_or_404(Patient, pk=patient_id)
+        serializer = ProgramSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(patient=patient)
+        return Response({'message': 'Updated successfully'})
+
+
+class AdminNoteListView(AdminAPIView):
+    def post(self, request, patient_id):
+        serializer = NoteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(patient=get_object_or_404(Patient, pk=patient_id), author=request.user)
+        return Response({'message': 'Created successfully'}, status=status.HTTP_201_CREATED)
+
+
+class AdminMeasurementListView(AdminAPIView):
+    def post(self, request, patient_id):
+        serializer = MeasurementSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(patient=get_object_or_404(Patient, pk=patient_id), recorded_by=request.user)
+        return Response({'message': 'Created successfully'}, status=status.HTTP_201_CREATED)
+
+
+class AdminNoteDetailView(AdminAPIView):
+    def delete(self, request, pk):
+        get_object_or_404(PhysicianNote, pk=pk).delete()
+        return Response({'message': 'Deleted successfully'})
+
+
+class AdminMeasurementDetailView(AdminAPIView):
+    def delete(self, request, pk):
+        get_object_or_404(Measurement, pk=pk).delete()
         return Response({'message': 'Deleted successfully'})

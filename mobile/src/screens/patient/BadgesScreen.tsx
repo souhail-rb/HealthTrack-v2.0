@@ -9,14 +9,14 @@ import type { Badge } from '../../types';
 
 function BadgeCard({ badge }: { badge: Badge }) {
   const styles = useThemedStyles(createStyles);
-  const status = badge.earned ? 'Earned' : badge.available ? `${badge.progress} / ${badge.goal}` : 'Coming soon';
+  const status = badge.earned ? 'Earned' : `${badge.progress} / ${badge.goal}`;
   return (
     <View accessible style={[styles.badge, badge.earned && styles.earned]}>
       <Text style={[styles.emoji, !badge.earned && styles.locked]}>{badge.emoji}</Text>
       <Text style={styles.name}>{badge.name}</Text>
       <Text style={styles.description}>{badge.description}</Text>
       <View style={styles.footer}>
-        {!badge.earned && badge.available && <ProgressBar value={badge.progress / badge.goal} />}
+        {!badge.earned && <ProgressBar value={badge.progress / badge.goal} />}
         <Text style={[styles.status, badge.earned && styles.statusEarned]}>{status}</Text>
       </View>
     </View>

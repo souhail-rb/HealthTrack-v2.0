@@ -11,7 +11,7 @@ declare module 'axios' {
 }
 
 const REFRESH_PATH = '/api/auth/refresh/';
-const PUBLIC_PATHS = ['/api/auth/login/', REFRESH_PATH];
+const PUBLIC_PATHS = ['/api/auth/login/', '/api/auth/forgot-password/', REFRESH_PATH];
 
 export const client = axios.create({ baseURL: API_URL, timeout: 15000 });
 
@@ -73,7 +73,7 @@ client.interceptors.response.use(undefined, async (error: unknown) => {
 /** A message that can be shown to the user, preferring what the API said. */
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    if (!error.response) return `Can't reach the server at ${API_URL}. Check your connection.`;
+    if (!error.response) return `Can't reach the server at ${API_URL}. Check that it is running and that your phone is on the same network.`;
     const message = firstMessage(error.response.data);
     if (message) return message;
     return `The server returned an error (${error.response.status}).`;
@@ -81,13 +81,15 @@ export function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
 
-/** DRF errors look like {detail: "..."} or {field: ["..."]}. */
+/** DRF errors look like {detail: "..."}, {field: ["..."]} or {field: [{nested: ["..."]}]}. */
 function firstMessage(data: unknown): string | null {
   if (!data || typeof data !== 'object') return null;
   if ('detail' in data && typeof data.detail === 'string') return data.detail;
-  for (const [field, value] of Object.entries(data)) {
-    const text: unknown = Array.isArray(value) ? value[0] : value;
-    if (typeof text === 'string') return field === 'non_field_errors' ? text : `${field}: ${text}`;
+  for (const value of Object.values(data)) {
+    const first: unknown = Array.isArray(value) ? value[0] : value;
+    if (typeof first === 'string') return first;
+    const nested = firstMessage(first); // errors inside a list, e.g. program exercises
+    if (nested) return nested;
   }
   return null;
 }

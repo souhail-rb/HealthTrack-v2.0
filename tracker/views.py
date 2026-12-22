@@ -79,7 +79,14 @@ def handle_interaction(request):
 
         if action == 'start':
             activity_type = data.get('activity_type', 'OPEN_CLOSE')
-            exercise = Exercise.objects.create(activity_type=activity_type)
+            patient = Patient.objects.filter(user=request.user).first() if request.user.is_authenticated else None
+            assignment = patient and patient.assignments.filter(activity_type=activity_type, is_active=True).first()
+            exercise = Exercise.objects.create(
+                activity_type=activity_type,
+                target_reps=assignment.target_reps if assignment else 10,
+            )
+            if patient:
+                patient.exercises.add(exercise)  # so it also counts in the mobile app
             print(f"Started exercise {exercise.id}")
             return JsonResponse({'status': 'success', 'exercise_id': exercise.id})
 

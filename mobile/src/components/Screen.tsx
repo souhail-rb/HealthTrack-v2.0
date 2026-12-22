@@ -1,21 +1,16 @@
-import { LogOut, Moon, Sun } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Moon, Sun, UserRound } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuth } from '../context/AuthContext';
 import { useTheme, useThemedStyles, type Colors } from '../context/ThemeContext';
 import { Banner, Button, IconButton } from './ui';
 
 export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const styles = useThemedStyles(createStyles);
   const { mode, toggleTheme } = useTheme();
-  const { signOut } = useAuth();
-  const confirmSignOut = () =>
-    Alert.alert('Sign out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-    ]);
+  const navigation = useNavigation();
   return (
     <View style={styles.header}>
       <View style={styles.headerText}>
@@ -27,7 +22,7 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
         label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         onPress={toggleTheme}
       />
-      <IconButton icon={LogOut} label="Sign out" onPress={confirmSignOut} />
+      <IconButton icon={UserRound} label="Account" onPress={() => navigation.navigate('Account')} />
     </View>
   );
 }

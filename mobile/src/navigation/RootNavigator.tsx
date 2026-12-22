@@ -9,8 +9,11 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { AccountScreen } from '../screens/AccountScreen';
 import { AdminOverviewScreen } from '../screens/admin/AdminOverviewScreen';
+import { PatientDetailScreen } from '../screens/admin/PatientDetailScreen';
 import { PatientsScreen } from '../screens/admin/PatientsScreen';
+import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { BadgesScreen } from '../screens/patient/BadgesScreen';
 import { ExercisesScreen } from '../screens/patient/ExercisesScreen';
@@ -81,15 +84,22 @@ export function RootNavigator() {
     <NavigationContainer theme={theme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
-          <Stack.Screen name="Login" component={LoginScreen} />
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+          </>
         ) : user.is_staff ? (
-          <Stack.Screen name="AdminTabs" component={AdminTabs} />
+          <>
+            <Stack.Screen name="AdminTabs" component={AdminTabs} />
+            <Stack.Screen name="PatientDetail" component={PatientDetailScreen} />
+          </>
         ) : (
           <>
             <Stack.Screen name="PatientTabs" component={PatientTabs} />
             <Stack.Screen name="Tracking" component={TrackingScreen} options={{ presentation: 'fullScreenModal' }} />
           </>
         )}
+        {user && <Stack.Screen name="Account" component={AccountScreen} />}
       </Stack.Navigator>
     </NavigationContainer>
   );
