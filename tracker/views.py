@@ -4,10 +4,7 @@ from django.views.generic import ListView
 from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.models import User
 from django.contrib import messages
 
 import json
@@ -18,100 +15,13 @@ from .models import Exercise, Patient
 from .camera import VideoCamera
 
 # ==========================================
-# ADMIN DASHBOARD & API VIEWS
+# ADMIN DASHBOARD VIEW (its API lives in tracker/api/)
 # ==========================================
 
 @staff_member_required
 def admin_dashboard(request):
     """Renders the HTML page for the admin dashboard."""
     return render(request, 'tracker/admin_dashboard.html')
-
-@staff_member_required
-@require_http_methods(["GET"])
-def admin_stats_api(request):
-    """Returns high-level statistics for the dashboard visualization."""
-    stats = {
-        'total_patients': Patient.objects.count(),
-        'total_exercises': Exercise.objects.count(),
-    }
-    return JsonResponse({'stats': stats})
-
-@staff_member_required
-@csrf_exempt # Note: In production, handle CSRF tokens in your JS fetch instead of exempting
-def admin_patient_crud(request, patient_id=None):
-    """Handles GET (List/Retrieve), POST (Create), PUT (Update), and DELETE for Patients."""
-    
-    if request.method == 'GET':
-        if patient_id:
-            patient = Patient.objects.filter(id=patient_id).values().first()
-            return JsonResponse({'patient': patient}) if patient else JsonResponse({'error': 'Not found'}, status=404)
-        
-        patients = list(Patient.objects.values())
-        return JsonResponse({'patients': patients})
-
-    elif request.method == 'POST':
-        try:
-            data = json.loads(request.body)
-
-            # Create the auth user if username and password are provided
-            username = data.get('username')
-            password = data.get('password')
-            new_user = None
-            if username and password:
-                if User.objects.filter(username=username).exists():
-                    return JsonResponse({'error': 'Username already exists'}, status=400)
-                new_user = User.objects.create_user(username=username, password=password)
-
-            new_patient = Patient.objects.create(
-                user=new_user,
-                name=data.get('name'),
-                age=data.get('age'),
-                gender=data.get('gender', ''),
-                height=data.get('height'), 
-                weight=data.get('weight')
-            )
-            return JsonResponse({'message': 'Created successfully', 'id': new_patient.id}, status=201)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
-
-    elif request.method == 'PUT':
-        if not patient_id:
-            return JsonResponse({'error': 'Patient ID required for update'}, status=400)
-        try:
-            data = json.loads(request.body)
-            
-            patient = Patient.objects.get(id=patient_id)
-            username = data.pop('username', None)
-            password = data.pop('password', None)
-            
-            if patient.user:
-                if username and username != patient.user.username:
-                    if User.objects.filter(username=username).exists():
-                        return JsonResponse({'error': 'Username already exists'}, status=400)
-                    patient.user.username = username
-                if password: 
-                    patient.user.set_password(password)
-                if username or password:
-                    patient.user.save()
-                    
-            Patient.objects.filter(id=patient_id).update(**data)
-            return JsonResponse({'message': 'Updated successfully'})
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
-
-    elif request.method == 'DELETE':
-        if not patient_id:
-            return JsonResponse({'error': 'Patient ID required for deletion'}, status=400)
-        
-        patient = Patient.objects.filter(id=patient_id).first()
-        if patient:
-            user = patient.user
-            patient.delete()
-            if user: 
-                user.delete()
-            return JsonResponse({'message': 'Deleted successfully'})
-        return JsonResponse({'error': 'Patient not found'}, status=404)
-
 
 # ==========================================
 # STANDARD APP VIEWS

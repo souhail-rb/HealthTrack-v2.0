@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from . import views
 from django.contrib.auth import views as auth_views
 
@@ -22,11 +22,6 @@ urlpatterns = [
     path('rep_count/<int:exercise_id>/', views.get_rep_count, name='get_rep_count'),
     path('interaction/', views.handle_interaction, name='handle_interaction'),
     
-    # --- ADMIN API ENDPOINTS ---
-    # Stats API
-    path('api/admin/stats/', views.admin_stats_api, name='admin_stats_api'),
-    
-    # Patient CRUD API (one without ID, one with ID)
-    path('api/admin/patients/', views.admin_patient_crud, name='admin_patient_crud_list'),
-    path('api/admin/patients/<int:patient_id>/', views.admin_patient_crud, name='admin_patient_crud_detail'),
+    # --- JSON API (web admin dashboard + mobile app) ---
+    path('api/', include('tracker.api.urls')),
 ]

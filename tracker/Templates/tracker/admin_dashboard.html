@@ -378,6 +378,11 @@
         }
     }
 
+    // The API authenticates this page by session, so writes need the CSRF token.
+    function csrfToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+
     async function savePatient(event) {
         event.preventDefault();
         
@@ -401,7 +406,7 @@
         try {
             await fetch(url, {
                 method: method,
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
                 body: JSON.stringify(payload)
             });
             resetForm();
@@ -429,7 +434,7 @@
         if (!confirm("Are you sure you want to delete this patient?")) return;
         
         try {
-            await fetch(`/api/admin/patients/${id}/`, { method: 'DELETE' });
+            await fetch(`/api/admin/patients/${id}/`, { method: 'DELETE', headers: { 'X-CSRFToken': csrfToken() } });
             fetchPatients();
             fetchStats();
         } catch (error) {

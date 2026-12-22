@@ -5,8 +5,31 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 from mediapipe.tasks.python.vision import HandLandmarker, HandLandmarkerOptions
 import os
+import threading
 import numpy as np
 from .models import Exercise
+
+# State each exercise starts in, and the state it passes through during a rep.
+REP_STATES = {
+    'OPEN_CLOSE': ('open', 'closed'),
+    'PINCH': ('released', 'pinched'),
+    'SPREAD': ('together', 'spread'),
+    'CURL': ('straight', 'curled'),
+}
+
+
+def create_landmarker():
+    model_path = os.path.join(os.path.dirname(__file__), 'static', 'tracker', 'hand_landmarker.task')
+    base_options = python.BaseOptions(model_asset_path=model_path)
+    # Sharpening: Increased confidence thresholds to reduce false positives and jitter
+    options = HandLandmarkerOptions(
+        base_options=base_options, num_hands=2,
+        min_hand_detection_confidence=0.6,
+        min_hand_presence_confidence=0.6,
+        min_tracking_confidence=0.6
+    )
+    return HandLandmarker.create_from_options(options)
+
 
 class VideoCamera:
     def __init__(self, exercise_id=None):
@@ -23,24 +46,8 @@ class VideoCamera:
         self.hand_detected = False
         self.rep_counter = 0
         # Set initial state based on exercise
-        initial_states = {
-            'OPEN_CLOSE': 'open',
-            'PINCH': 'released',
-            'SPREAD': 'together',
-            'CURL': 'straight'
-        }
-        self.rep_state = initial_states.get(self.activity_type, 'open')
-        
-        model_path = os.path.join(os.path.dirname(__file__), 'static', 'tracker', 'hand_landmarker.task')
-        base_options = python.BaseOptions(model_asset_path=model_path)
-        # Sharpening: Increased confidence thresholds to reduce false positives and jitter
-        options = HandLandmarkerOptions(
-            base_options=base_options, num_hands=2,
-            min_hand_detection_confidence=0.6,
-            min_hand_presence_confidence=0.6,
-            min_tracking_confidence=0.6
-        )
-        self.landmarker = HandLandmarker.create_from_options(options)
+        self.rep_state = REP_STATES.get(self.activity_type, ('open',))[0]
+        self.landmarker = create_landmarker()
         self.connections = [
             (0, 1), (1, 2), (2, 3), (3, 4),  # thumb
             (0, 5), (5, 6), (6, 7), (7, 8),  # index
@@ -244,3 +251,38 @@ class VideoCamera:
             print(f"Error calculating flexion: {e}")
      
             return None
+
+
+class FrameTracker(VideoCamera):
+    """Counts reps from individual images (the mobile app) instead of the webcam.
+
+    Reuses VideoCamera's exercise logic. The landmarker is slow to load, so one
+    instance is shared; it is not thread-safe, hence the lock.
+    """
+    MAX_SIDE = 640
+
+    _shared_landmarker = None
+    _lock = threading.Lock()
+
+    def __init__(self, exercise, rep_state=None):
+        self.exercise_id = exercise.pk
+        self.activity_type = exercise.activity_type
+        self.rep_counter = exercise.reps_count
+        states = REP_STATES[self.activity_type]
+        self.rep_state = rep_state if rep_state in states else states[0]
+
+    def release(self):
+        pass  # owns neither a webcam nor the shared landmarker
+
+    def detect(self, image):
+        """Landmarks of the first hand in a BGR image, or None."""
+        shrink = self.MAX_SIDE / max(image.shape[:2])
+        if shrink < 1:
+            image = cv2.resize(image, None, fx=shrink, fy=shrink, interpolation=cv2.INTER_AREA)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        with FrameTracker._lock:
+            if FrameTracker._shared_landmarker is None:
+                FrameTracker._shared_landmarker = create_landmarker()
+            result = FrameTracker._shared_landmarker.detect(mp_image)
+        hands = result.hand_world_landmarks or result.hand_landmarks
+        return hands[0] if hands else None

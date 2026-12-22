@@ -10,6 +10,8 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
+from datetime import timedelta
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,12 +22,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-)pyf3g6afg7xl0(xn8dps*$2sv1_f6y)*h8-%0k!+vq*iwrt4-'
+# It also signs the mobile app's JWTs: anyone who knows it can forge a login, so
+# set DJANGO_SECRET_KEY on any server that other people can reach.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-)pyf3g6afg7xl0(xn8dps*$2sv1_f6y)*h8-%0k!+vq*iwrt4-',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# Comma-separated extra hosts, e.g. this computer's LAN IP so a phone can connect.
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]'] + [
+    host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if host.strip()
+]
 
 
 # Application definition
@@ -37,6 +47,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'tracker.apps.TrackerConfig',
 ]
 
@@ -55,7 +66,8 @@ ROOT_URLCONF = 'healthtrack.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        # Listed explicitly because APP_DIRS looks for lowercase "templates" on Linux.
+        'DIRS': [BASE_DIR / 'tracker' / 'Templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -133,3 +145,22 @@ STATICFILES_DIRS = [
 LOGIN_URL = 'tracker:login'
 LOGIN_REDIRECT_URL = 'tracker:dispatch_user'
 LOGOUT_REDIRECT_URL = 'tracker:login'
+
+
+# JSON API (tracker/api/)
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+    ],
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+}
