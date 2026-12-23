@@ -1,11 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '../api';
 import { getErrorMessage } from '../api/client';
 import { FormPage } from '../components/FormPage';
 import { Banner, Button, Field } from '../components/ui';
+import { Text } from '../components/Text';
 import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import type { RootStackParamList } from '../navigation/types';
 

@@ -47,6 +47,12 @@ Expo Go cannot run MediaPipe on the phone, so `src/hooks/useTracking.ts` takes a
 for about a second. The screen shows which movement it is waiting for and how close the hand is.
 `src/constants/exercises.ts` documents the thresholds and must be kept in step with that file.
 
+## Look and motion
+
+- `src/components/Text.tsx`: fonts (Syne for headings, Epilogue for everything else). Use this `Text`, not React Native's.
+- `src/components/motion.tsx`: shared animations. They respect the phone's reduced-motion setting.
+- `src/components/Hand.tsx` and `src/utils/hand.ts`: the hand drawing, from the same 21 landmarks the tracker uses.
+
 ## Checks
 
 ```bash

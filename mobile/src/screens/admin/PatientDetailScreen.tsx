@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Check, Flame, Pencil, Percent, Plus, Repeat, Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { api } from '../../api';
 import { getErrorMessage } from '../../api/client';
@@ -10,6 +10,7 @@ import { KpiGrid } from '../../components/KpiGrid';
 import { MetricCards } from '../../components/MetricCards';
 import { LoadState } from '../../components/Screen';
 import { Banner, Button, Card, Field, IconButton, Pill, SectionTitle } from '../../components/ui';
+import { Text } from '../../components/Text';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import { useQuery } from '../../hooks/useQuery';
 import type { RootStackParamList } from '../../navigation/types';
@@ -95,10 +96,10 @@ export function PatientDetailScreen({ route, navigation }: NativeStackScreenProp
 
             <KpiGrid
               items={[
-                { label: 'Sessions Done', value: String(data.overview.kpis.sessions_done), caption: 'completed sets', icon: Check, tone: 'accent' },
-                { label: 'Current Streak', value: String(data.overview.kpis.current_streak), caption: 'days in a row', icon: Flame, tone: 'gold' },
-                { label: 'Avg. Completion', value: String(data.overview.kpis.avg_completion), unit: '%', caption: 'of target reps', icon: Percent, tone: 'indigo' },
-                { label: 'Total Reps', value: data.overview.kpis.total_reps.toLocaleString(), caption: 'all time', icon: Repeat, tone: 'warn' },
+                { label: 'Sessions Done', value: data.overview.kpis.sessions_done, caption: 'completed sets', icon: Check, tone: 'accent' },
+                { label: 'Current Streak', value: data.overview.kpis.current_streak, caption: 'days in a row', icon: Flame, tone: 'gold' },
+                { label: 'Avg. Completion', value: data.overview.kpis.avg_completion, unit: '%', caption: 'of target reps', icon: Percent, tone: 'indigo' },
+                { label: 'Total Reps', value: data.overview.kpis.total_reps, caption: 'all time', icon: Repeat, tone: 'warn' },
               ]}
             />
 

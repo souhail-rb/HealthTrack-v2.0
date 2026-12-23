@@ -1,6 +1,6 @@
 import { Share2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Share, StyleSheet, View } from 'react-native';
 
 import { api } from '../../api';
 import { getErrorMessage } from '../../api/client';
@@ -8,6 +8,7 @@ import { WeeklyBarChart, TrendLineChart } from '../../components/charts';
 import { MetricCards } from '../../components/MetricCards';
 import { Screen } from '../../components/Screen';
 import { Button, Card, SectionTitle, Segmented } from '../../components/ui';
+import { Text } from '../../components/Text';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import { useQuery } from '../../hooks/useQuery';
 import { weeklyProgress, type Timeframe } from '../../utils/progress';

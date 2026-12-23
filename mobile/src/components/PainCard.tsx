@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '../api';
 import { getErrorMessage } from '../api/client';
 import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import type { Metric } from '../types';
 import { Banner, Card, SectionTitle } from './ui';
+import { Touchable } from './motion';
+import { Text } from './Text';
 
 const LEVELS = Array.from({ length: 11 }, (_, i) => i);
 
@@ -37,7 +39,8 @@ export function PainCard({ metric, today, onLogged }: {
       <SectionTitle>How is your pain today?</SectionTitle>
       <View style={styles.levels}>
         {LEVELS.map((level) => (
-          <Pressable
+          <Touchable
+            scaleTo={0.85}
             key={level}
             accessibilityRole="radio"
             accessibilityLabel={`Pain ${level} out of 10`}
@@ -46,7 +49,7 @@ export function PainCard({ metric, today, onLogged }: {
             style={[styles.level, level === selected && styles.selected]}
           >
             <Text style={[styles.number, level === selected && styles.numberSelected]}>{level}</Text>
-          </Pressable>
+          </Touchable>
         ))}
       </View>
       <View style={styles.scale}>

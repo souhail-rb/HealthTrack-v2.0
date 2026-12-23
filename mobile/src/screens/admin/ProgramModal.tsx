@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { api } from '../../api';
 import { getErrorMessage } from '../../api/client';
 import { FormModal } from '../../components/FormPage';
 import { Banner, Button, Card, Segmented, Stepper } from '../../components/ui';
+import { Text } from '../../components/Text';
 import { EXERCISES } from '../../constants/exercises';
 import { useTheme, useThemedStyles, type Colors } from '../../context/ThemeContext';
 import type { ActivityType, Assignment, Overview } from '../../types';

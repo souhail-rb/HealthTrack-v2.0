@@ -1,11 +1,12 @@
 import { useNavigation } from '@react-navigation/native';
 import { LogOut } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { getErrorMessage } from '../api/client';
 import { FormPage } from '../components/FormPage';
 import { Banner, Button, Card, Field, SectionTitle, Segmented } from '../components/ui';
+import { Text } from '../components/Text';
 import { API_URL, USE_MOCK_API } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useTheme, useThemedStyles, type Colors } from '../context/ThemeContext';

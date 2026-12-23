@@ -23,9 +23,9 @@ export function AdminOverviewScreen() {
         <>
           <KpiGrid
             items={[
-              { label: 'Total Patients', value: data.total_patients.toLocaleString(), caption: 'registered', icon: Users, tone: 'accent' },
-              { label: 'Total Exercises', value: data.total_exercises.toLocaleString(), caption: 'sessions recorded', icon: Activity, tone: 'gold' },
-              { label: 'Avg Session Time', value: String(data.avg_session_minutes), unit: ' min', caption: 'per session', icon: Timer, tone: 'indigo' },
+              { label: 'Total Patients', value: data.total_patients, caption: 'registered', icon: Users, tone: 'accent' },
+              { label: 'Total Exercises', value: data.total_exercises, caption: 'sessions recorded', icon: Activity, tone: 'gold' },
+              { label: 'Avg Session Time', value: data.avg_session_minutes, unit: ' min', caption: 'per session', icon: Timer, tone: 'indigo' },
               { label: 'System Status', value: data.system_status, caption: 'API and database', icon: ShieldCheck, tone: 'warn' },
             ]}
           />

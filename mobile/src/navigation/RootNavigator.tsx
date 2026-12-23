@@ -21,6 +21,7 @@ import { HistoryScreen } from '../screens/patient/HistoryScreen';
 import { OverviewScreen } from '../screens/patient/OverviewScreen';
 import { ProgressScreen } from '../screens/patient/ProgressScreen';
 import { TrackingScreen } from '../screens/patient/TrackingScreen';
+import { TabBar } from './TabBar';
 import type { AdminTabsParamList, PatientTabsParamList, RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -34,7 +35,7 @@ const tab = (title: string, Icon: LucideIcon): BottomTabNavigationOptions => ({
 
 function PatientTabs() {
   return (
-    <PatientTab.Navigator screenOptions={{ headerShown: false }}>
+    <PatientTab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
       <PatientTab.Screen name="Overview" component={OverviewScreen} options={tab('Overview', LayoutGrid)} />
       <PatientTab.Screen name="Exercises" component={ExercisesScreen} options={tab('Exercises', Hand)} />
       <PatientTab.Screen name="Progress" component={ProgressScreen} options={tab('Progress', Activity)} />
@@ -46,7 +47,7 @@ function PatientTabs() {
 
 function AdminTabs() {
   return (
-    <AdminTab.Navigator screenOptions={{ headerShown: false }}>
+    <AdminTab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, animation: 'shift' }}>
       <AdminTab.Screen name="AdminOverview" component={AdminOverviewScreen} options={tab('Overview', LayoutGrid)} />
       <AdminTab.Screen name="Patients" component={PatientsScreen} options={tab('Patients', Users)} />
     </AdminTab.Navigator>
@@ -96,10 +97,10 @@ export function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="PatientTabs" component={PatientTabs} />
-            <Stack.Screen name="Tracking" component={TrackingScreen} options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="Tracking" component={TrackingScreen} options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
           </>
         )}
-        {user && <Stack.Screen name="Account" component={AccountScreen} />}
+        {user && <Stack.Screen name="Account" component={AccountScreen} options={{ animation: 'fade_from_bottom' }} />}
       </Stack.Navigator>
     </NavigationContainer>
   );

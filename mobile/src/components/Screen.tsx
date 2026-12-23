@@ -1,11 +1,13 @@
 import { useNavigation } from '@react-navigation/native';
 import { Moon, Sun, UserRound } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme, useThemedStyles, type Colors } from '../context/ThemeContext';
 import { Banner, Button, IconButton } from './ui';
+import { Appear, Placeholder } from './motion';
+import { Text } from './Text';
 
 export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   const styles = useThemedStyles(createStyles);
@@ -30,20 +32,28 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
 /** What to show in place of content that has not loaded, or null once it has. */
 export function LoadState({ loaded, error, onRetry }: { loaded: boolean; error: string | null; onRetry: () => void }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   if (loaded) return error ? <Banner message={error} /> : null;
+  if (!error) {
+    return (
+      <View accessible accessibilityLabel="Loading" style={styles.placeholders}>
+        <Placeholder height={150} />
+        <Placeholder height={96} />
+        <Placeholder height={96} />
+      </View>
+    );
+  }
   return (
     <View style={styles.state}>
-      {error ? (
-        <>
-          <Text style={styles.stateText}>{error}</Text>
-          <Button title="Try again" variant="secondary" onPress={onRetry} />
-        </>
-      ) : (
-        <ActivityIndicator accessibilityLabel="Loading" size="large" color={colors.accent} />
-      )}
+      <Text style={styles.stateText}>{error}</Text>
+      <Button title="Try again" variant="secondary" onPress={onRetry} />
     </View>
   );
+}
+
+/** Direct children, looking inside fragments. */
+function sections(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? sections(child.props.children) : [child]);
 }
 
 interface ScreenProps {
@@ -69,7 +79,7 @@ export function Screen({ title, subtitle, loaded, error, refreshing, onRefresh, 
     >
       <ScreenHeader title={title} subtitle={subtitle} />
       <LoadState loaded={loaded} error={error} onRetry={onRefresh} />
-      {children}
+      {sections(children).map((section, i) => <Appear key={i} index={i}>{section}</Appear>)}
     </ScrollView>
   );
 }
@@ -79,8 +89,9 @@ const createStyles = (c: Colors) => StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 32, gap: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerText: { flex: 1 },
-  title: { color: c.text, fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
+  title: { color: c.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
   subtitle: { color: c.textMuted, fontSize: 14, marginTop: 2, lineHeight: 20 },
+  placeholders: { gap: 14 },
   state: { paddingVertical: 64, alignItems: 'center', gap: 16 },
   stateText: { color: c.textMuted, fontSize: 15, textAlign: 'center', lineHeight: 22 },
 });

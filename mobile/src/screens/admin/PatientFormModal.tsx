@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { api } from '../../api';
 import { getErrorMessage } from '../../api/client';
 import { FormModal } from '../../components/FormPage';
 import { Banner, Button, Field, Segmented } from '../../components/ui';
+import { Text } from '../../components/Text';
 import { useThemedStyles, type Colors } from '../../context/ThemeContext';
 import type { Patient, PatientInput } from '../../types';
 

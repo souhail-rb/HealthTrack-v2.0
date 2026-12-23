@@ -1,10 +1,11 @@
 import { X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import { IconButton } from './ui';
+import { Text } from './Text';
 
 /** Full-screen form with a title and close button, kept clear of the keyboard. */
 export function FormPage({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

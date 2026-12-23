@@ -4,6 +4,7 @@ import type {
   PhysicianNote, Program, ProgramExercise,
 } from '../types';
 import { addDays, dayKey } from '../utils/dates';
+import { handPose } from '../utils/hand';
 import type { Api } from './index';
 
 /** In-memory stand-in for the Django server. Changes last until the app reloads. */
@@ -235,6 +236,12 @@ function checkUsername(username: string | undefined, ownId?: number) {
 
 let framesInState = 0;
 
+function mockLandmarks(activity: ActivityType, isActive: boolean): [number, number][] {
+  const pose = handPose(activity, isActive ? 1 : 0);
+  // Mirrored, like an unflipped photo from the front camera.
+  return Array.from({ length: 21 }, (_, i) => [100 - (pose[i * 2] ?? 0), pose[i * 2 + 1] ?? 0]);
+}
+
 export const mockApi: Api = {
   async login(username, password, role) {
     await wait(500);
@@ -298,7 +305,8 @@ export const mockApi: Api = {
       if (repCompleted) setSessionReps(session, session.reps_count + 1);
     }
     return reply({
-      hand_detected: true, state: next, measurement: next === rest.state ? rest.value : active.value, rep_completed: repCompleted,
+      hand_detected: true, state: next, measurement: next === rest.state ? rest.value : active.value,
+      landmarks: mockLandmarks(session.activity_type, next === active.state), rep_completed: repCompleted,
       reps_count: session.reps_count, target_reps: session.target_reps, is_completed: session.is_completed,
     });
   },

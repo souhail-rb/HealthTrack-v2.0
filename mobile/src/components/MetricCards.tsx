@@ -1,9 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import type { Metric, Metrics } from '../types';
 import { formatShortDate, parseDay } from '../utils/dates';
 import { Card } from './ui';
+import { Text } from './Text';
 
 const signed = (value: number, unit: string) => `${value > 0 ? '+' : ''}${value}${unit}`;
 
@@ -54,5 +55,5 @@ const createStyles = (c: Colors) => StyleSheet.create({
   text: { flex: 1 },
   label: { color: c.text, fontSize: 15, fontWeight: '700' },
   caption: { color: c.textMuted, fontSize: 13, marginTop: 2 },
-  value: { color: c.text, fontSize: 24, fontWeight: '800' },
+  value: { color: c.text, fontSize: 24, fontWeight: '700' },
 });

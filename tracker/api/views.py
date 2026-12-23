@@ -209,6 +209,8 @@ class FrameView(PatientAPIView):
             'hand_detected': bool(landmarks),
             'state': tracker.rep_state,
             'measurement': None if tracker.measurement is None else round(float(tracker.measurement), 2),
+            # For drawing the hand on the phone, in photo pixels.
+            'landmarks': [[round(p.x), round(p.y)] for p in landmarks] if landmarks else None,
             'rep_completed': rep_completed,
             'reps_count': exercise.reps_count,
             'target_reps': exercise.target_reps,

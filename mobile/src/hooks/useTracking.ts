@@ -50,6 +50,7 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
   const [session, setSession] = useState<ExerciseSession | null>(null);
   const [state, setState] = useState<string | null>(null);
   const [measurement, setMeasurement] = useState<number | null>(null);
+  const [landmarks, setLandmarks] = useState<[number, number][] | null>(null);
   const [handDetected, setHandDetected] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,7 +118,10 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
         setError(null);
         setState(frame.state);
         misses = frame.hand_detected ? 0 : misses + 1;
-        if (frame.hand_detected) setMeasurement(frame.measurement);
+        if (frame.hand_detected) {
+          setMeasurement(frame.measurement);
+          setLandmarks(frame.landmarks);
+        }
         setHandDetected(misses < MAX_MISSES);
         applyReps(frame.reps_count, frame.is_completed);
       } catch (e) {
@@ -156,6 +160,7 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
     setError(null);
     setState(null);
     setMeasurement(null);
+    setLandmarks(null);
     setHandDetected(false);
     try {
       const started = await api.startExercise(activity);
@@ -197,5 +202,5 @@ export function useTracking(activity: ActivityType, camera: RefObject<CameraView
     };
   }, [stop]);
 
-  return { phase, session, state, measurement, handDetected, error, start, stop, addRep };
+  return { phase, session, state, measurement, landmarks, handDetected, error, start, stop, addRep };
 }

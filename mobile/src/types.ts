@@ -113,6 +113,8 @@ export interface FrameResult {
   state: string;
   /** Current ratio or angle, as compared with the thresholds in constants/exercises.ts. */
   measurement: number | null;
+  /** The 21 hand points in photo pixels. */
+  landmarks: [number, number][] | null;
   rep_completed: boolean;
   reps_count: number;
   target_reps: number;

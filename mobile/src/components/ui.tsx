@@ -1,11 +1,11 @@
 import { Minus, Plus, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import {
-  ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type ViewStyle,
-} from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useTheme, useThemedStyles, type Colors } from '../context/ThemeContext';
+import { Touchable } from './motion';
+import { fonts, Text } from './Text';
 
 export type Tone = 'accent' | 'gold' | 'indigo' | 'warn' | 'danger' | 'muted';
 
@@ -50,13 +50,18 @@ export function ProgressBar({ value, tone = 'accent' }: { value: number; tone?: 
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const percent = Math.round(Math.min(Math.max(value, 0), 1) * 100);
+  const width = useSharedValue(0);
+  useEffect(() => {
+    width.value = withTiming(percent, { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [percent, width]);
+  const animated = useAnimatedStyle(() => ({ width: `${width.value}%` }));
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={styles.track}
     >
-      <View style={[styles.fill, { width: `${percent}%`, backgroundColor: toneColors(colors, tone).color }]} />
+      <Animated.View style={[styles.fill, { backgroundColor: toneColors(colors, tone).color }, animated]} />
     </View>
   );
 }
@@ -77,18 +82,16 @@ export function Button({ title, onPress, variant = 'primary', icon: Icon, loadin
   const inactive = disabled || loading;
   const color = { primary: colors.onAccent, secondary: colors.text, danger: colors.danger }[variant];
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button, styles[variant], pressed && styles.pressed, inactive && styles.disabled, style,
-      ]}
+      style={[styles.button, styles[variant], inactive && styles.disabled, style]}
     >
       {loading ? <ActivityIndicator size="small" color={color} /> : Icon && <Icon size={18} color={color} />}
       <Text style={[styles.buttonText, { color }]}>{title}</Text>
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -99,15 +102,16 @@ export function IconButton({ icon: Icon, label, onPress, tone = 'muted' }: {
   const { colors } = useTheme();
   const { color, background } = toneColors(colors, tone);
   return (
-    <Pressable
+    <Touchable
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [styles.iconButton, { backgroundColor: background }, pressed && styles.pressed]}
+      scaleTo={0.88}
+      style={[styles.iconButton, { backgroundColor: background }]}
     >
       <Icon size={18} color={color} />
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -137,8 +141,26 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   options: readonly { value: T; label: string }[]; value: T | null; onChange: (value: T) => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const width = useSharedValue(0);
+  const index = useSharedValue(Math.max(selectedIndex, 0));
+  useEffect(() => {
+    if (selectedIndex >= 0) index.value = withSpring(selectedIndex, { damping: 20, stiffness: 240 });
+  }, [selectedIndex, index]);
+  const count = options.length;
+  const thumb = useAnimatedStyle(() => {
+    const slot = (width.value - 8) / count; // 8 = the padding on both sides
+    return { width: Math.max(slot, 0), transform: [{ translateX: slot * index.value }] };
+  });
   return (
-    <View accessibilityRole="tablist" style={styles.segmented}>
+    <View
+      accessibilityRole="tablist"
+      onLayout={(event) => {
+        width.value = event.nativeEvent.layout.width;
+      }}
+      style={styles.segmented}
+    >
+      {selectedIndex >= 0 && <Animated.View style={[styles.segmentThumb, thumb]} />}
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -147,7 +169,7 @@ export function Segmented<T extends string>({ options, value, onChange }: {
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.segmentSelected]}
+            style={styles.segment}
           >
             <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
           </Pressable>
@@ -183,7 +205,7 @@ export function Banner({ message, tone = 'danger' }: { message: string; tone?: T
 }
 
 const createStyles = (c: Colors) => StyleSheet.create({
-  card: { backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 14, padding: 16 },
+  card: { backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 18, padding: 16 },
   sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle: { color: c.text, fontSize: 17, fontWeight: '700' },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
@@ -191,26 +213,25 @@ const createStyles = (c: Colors) => StyleSheet.create({
   track: { height: 6, borderRadius: 3, backgroundColor: c.surface2, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
   button: {
-    minHeight: 48, borderRadius: 10, paddingHorizontal: 16, borderWidth: 1, borderColor: 'transparent',
+    minHeight: 48, borderRadius: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: 'transparent',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   primary: { backgroundColor: c.accent },
   secondary: { backgroundColor: c.surface2, borderColor: c.border },
   danger: { backgroundColor: c.dangerDim },
-  pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   buttonText: { fontSize: 15, fontWeight: '700' },
-  iconButton: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   field: { marginBottom: 14 },
   label: { color: c.textMuted, fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: {
-    minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2,
-    color: c.text, paddingHorizontal: 14, fontSize: 16,
+    minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2,
+    color: c.text, paddingHorizontal: 14, fontSize: 16, fontFamily: fonts.regular,
   },
   fieldError: { color: c.danger, fontSize: 12, marginTop: 4 },
-  segmented: { flexDirection: 'row', backgroundColor: c.surface2, borderRadius: 10, padding: 4, gap: 4 },
+  segmented: { flexDirection: 'row', backgroundColor: c.surface2, borderRadius: 12, padding: 4 },
   segment: { flex: 1, minHeight: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segmentSelected: { backgroundColor: c.accent },
+  segmentThumb: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: 9, backgroundColor: c.accent },
   segmentText: { color: c.textMuted, fontSize: 14, fontWeight: '600' },
   segmentTextSelected: { color: c.onAccent },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },

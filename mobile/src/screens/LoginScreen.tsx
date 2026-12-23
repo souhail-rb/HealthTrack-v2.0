@@ -1,17 +1,18 @@
 import { useNavigation } from '@react-navigation/native';
-import { Building2, Hand } from 'lucide-react-native';
+import { Building2 } from 'lucide-react-native';
 import { useState } from 'react';
-import {
-  Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View,
-} from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getErrorMessage } from '../api/client';
 import { DEMO_ACCOUNTS } from '../api/mock';
+import { HandDemo } from '../components/Hand';
+import { Appear } from '../components/motion';
 import { Banner, Button, Card, Field, Segmented } from '../components/ui';
+import { Text } from '../components/Text';
 import { USE_MOCK_API } from '../config';
 import { useAuth } from '../context/AuthContext';
-import { useTheme, useThemedStyles, type Colors } from '../context/ThemeContext';
+import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import type { LoginRole } from '../types';
 
 const ROLES = [
@@ -21,7 +22,6 @@ const ROLES = [
 
 export function LoginScreen() {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -58,13 +58,13 @@ export function LoginScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.brand}>
-          <View style={styles.logo}><Hand size={26} color={colors.onAccent} /></View>
+        <Appear><View style={styles.brand}>
+          <HandDemo activity="OPEN_CLOSE" size={132} />
           <Text style={styles.title}>HealthTrack</Text>
           <Text style={styles.subtitle}>Hand rehabilitation, tracked at home.</Text>
-        </View>
+        </View></Appear>
 
-        <Card style={styles.form}>
+        <Appear index={2}><Card style={styles.form}>
           <Segmented
             options={ROLES}
             value={role}
@@ -116,7 +116,7 @@ export function LoginScreen() {
             variant="secondary"
             onPress={() => Alert.alert('Hospital SSO', 'Your hospital has not connected single sign-on to HealthTrack. Use your username and password.')}
           />
-        </Card>
+        </Card></Appear>
 
         {USE_MOCK_API && (
           <View style={styles.demo}>
@@ -135,11 +135,7 @@ const createStyles = (c: Colors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.background },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, gap: 24 },
   brand: { alignItems: 'center', gap: 6 },
-  logo: {
-    width: 52, height: 52, borderRadius: 15, backgroundColor: c.accent, alignItems: 'center',
-    justifyContent: 'center', marginBottom: 8,
-  },
-  title: { color: c.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 },
+  title: { color: c.text, fontSize: 36, fontWeight: '800', letterSpacing: -1.2 },
   subtitle: { color: c.textMuted, fontSize: 14 },
   form: { gap: 16, padding: 20 },
   forgot: { alignSelf: 'flex-end' },

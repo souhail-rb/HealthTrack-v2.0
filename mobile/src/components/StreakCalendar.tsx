@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from './Text';
 import { useThemedStyles, type Colors } from '../context/ThemeContext';
 import type { CalendarDay } from '../types';
 import { dayKey } from '../utils/dates';

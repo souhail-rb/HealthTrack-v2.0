@@ -148,6 +148,7 @@ class ExerciseTests(ApiTestCase):
                                 (False, 'closed', False, 0), (True, 'open', True, 1)])
         self.assertEqual(Exercise.objects.get(pk=pk).reps_count, 1)
         self.assertEqual(data['measurement'], 2.3)
+        self.assertEqual((len(data['landmarks']), data['landmarks'][9]), (21, [0, 1]))
 
     def test_real_landmarker_and_bad_images(self):
         pk = self.start().data['id']
